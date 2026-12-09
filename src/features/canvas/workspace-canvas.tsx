@@ -283,6 +283,24 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
 
   useCanvasShortcuts(commands, fitView)
 
+  // The details panel narrows the canvas: keep the topic it shows in view
+  // (otherwise a card clicked near the right edge ends up under the panel).
+  const panelTopicId = useCanvasStore((s) =>
+    s.selectedTopicIds.length > 1 ? null : s.activeTopicId
+  )
+  const panelOpen = useUIStore((s) => s.detailsPanelOpen)
+  useEffect(() => {
+    if (!panelOpen || !panelTopicId) return
+    let inner = 0
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => commands.reveal(panelTopicId))
+    })
+    return () => {
+      cancelAnimationFrame(outer)
+      cancelAnimationFrame(inner)
+    }
+  }, [panelOpen, panelTopicId, commands])
+
   const minimapNeutral =
     theme === "dark" ? "oklch(0.45 0 0)" : "oklch(0.82 0 0)"
 
