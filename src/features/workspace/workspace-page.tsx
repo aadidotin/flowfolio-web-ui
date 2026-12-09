@@ -1,7 +1,7 @@
 import { ReactFlowProvider } from "@xyflow/react"
 import { ArchiveIcon, FileQuestionIcon } from "lucide-react"
 import { useEffect } from "react"
-import { Link, useParams, useSearchParams } from "react-router"
+import { Link, useParams } from "react-router"
 
 import { EmptyState } from "@/components/app/empty-state"
 import { useWorkspaceActions } from "@/components/app/workspace-actions-menu"
@@ -14,11 +14,11 @@ import {
 import { useTopicCommands } from "@/features/canvas/use-topic-commands"
 import { WorkspaceCanvas } from "@/features/canvas/workspace-canvas"
 import { DetailsPanel } from "@/features/details/details-panel"
+import { OutlineView } from "@/features/outline/outline-view"
 import { useCanvasStore } from "@/store/canvas-store"
 import { useKnowledgeStore } from "@/store/knowledge-store"
-import { useWorkspace, useWorkspaceTopics } from "@/store/selectors"
-import { useUIStore } from "@/store/ui-store"
-import { OutlinePreview } from "./outline-preview"
+import { useWorkspace } from "@/store/selectors"
+import { useUIStore, type ViewMode } from "@/store/ui-store"
 import { WorkspaceHeader } from "./workspace-header"
 
 export function WorkspacePage() {
@@ -53,9 +53,6 @@ export function WorkspacePage() {
 function WorkspaceView({ workspace }: { workspace: Workspace }) {
   const viewMode = useUIStore((s) => s.viewModes[workspace.id] ?? "map")
   const setViewMode = useUIStore((s) => s.setViewMode)
-  const topics = useWorkspaceTopics(workspace.id)
-  const [params] = useSearchParams()
-  const focusTopicId = params.get("topic")
   const { restore } = useWorkspaceActions(workspace)
 
   // Selection belongs to the open workspace; clear it when leaving. (Reset on
@@ -81,15 +78,7 @@ function WorkspaceView({ workspace }: { workspace: Workspace }) {
 
       {/* One React Flow store per workspace, shared by map, outline and panel. */}
       <ReactFlowProvider>
-        <WorkspaceBody workspaceId={workspace.id}>
-          {viewMode === "map" ? (
-            <WorkspaceCanvas workspaceId={workspace.id} />
-          ) : (
-            <div className="absolute inset-0 overflow-y-auto">
-              <OutlinePreview topics={topics} focusTopicId={focusTopicId} />
-            </div>
-          )}
-        </WorkspaceBody>
+        <WorkspaceBody workspaceId={workspace.id} viewMode={viewMode} />
       </ReactFlowProvider>
     </div>
   )
@@ -97,15 +86,23 @@ function WorkspaceView({ workspace }: { workspace: Workspace }) {
 
 function WorkspaceBody({
   workspaceId,
-  children,
+  viewMode,
 }: {
   workspaceId: string
-  children: React.ReactNode
+  viewMode: ViewMode
 }) {
   const commands = useTopicCommands(workspaceId)
   return (
     <div className="relative flex min-h-0 flex-1">
-      <div className="relative min-w-0 flex-1">{children}</div>
+      <div className="relative min-w-0 flex-1">
+        {viewMode === "map" ? (
+          <WorkspaceCanvas workspaceId={workspaceId} />
+        ) : (
+          <div className="absolute inset-0 overflow-y-auto" data-outline-scroll>
+            <OutlineView workspaceId={workspaceId} commands={commands} />
+          </div>
+        )}
+      </div>
       <DetailsPanel commands={commands} />
       <MoveTopicDialog workspaceId={workspaceId} commands={commands} />
       <ConnectTopicDialog workspaceId={workspaceId} commands={commands} />
