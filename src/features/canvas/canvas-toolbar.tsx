@@ -1,6 +1,8 @@
 import { Panel, useReactFlow, useViewport } from "@xyflow/react"
 import {
   LayoutGridIcon,
+  Link2Icon,
+  Link2OffIcon,
   MapIcon,
   MaximizeIcon,
   MinusIcon,
@@ -76,6 +78,8 @@ export function CanvasToolbar({
   const { zoom } = useViewport()
   const showMinimap = useUIStore((s) => s.showMinimap)
   const toggleMinimap = useUIStore((s) => s.toggleMinimap)
+  const showRelationships = useUIStore((s) => s.showRelationships)
+  const toggleRelationships = useUIStore((s) => s.toggleRelationships)
   const previousViewport = useCanvasStore((s) => s.previousViewport)
   const setPreviousViewport = useCanvasStore((s) => s.setPreviousViewport)
 
@@ -136,6 +140,13 @@ export function CanvasToolbar({
           }}
         >
           <Undo2Icon />
+        </ToolButton>
+        <ToolButton
+          label={showRelationships ? "Hide connections" : "Show connections"}
+          active={showRelationships}
+          onClick={toggleRelationships}
+        >
+          {showRelationships ? <Link2Icon /> : <Link2OffIcon />}
         </ToolButton>
         <ToolButton
           label={showMinimap ? "Hide minimap" : "Show minimap"}

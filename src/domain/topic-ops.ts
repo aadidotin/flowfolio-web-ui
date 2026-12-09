@@ -9,7 +9,11 @@ import type { ColorToken, ID, KnowledgeData, Point, Topic } from "./types"
 // ---------------------------------------------------------------------------
 // Queries
 
-export function childrenOf(data: KnowledgeData, parentId: ID | null, workspaceId: ID): Topic[] {
+export function childrenOf(
+  data: KnowledgeData,
+  parentId: ID | null,
+  workspaceId: ID
+): Topic[] {
   return Object.values(data.topics)
     .filter((t) => t.workspaceId === workspaceId && t.parentId === parentId)
     .sort((a, b) => a.order - b.order)
@@ -35,12 +39,21 @@ export function descendantIds(data: KnowledgeData, id: ID): ID[] {
 
 export function ancestorIds(data: KnowledgeData, id: ID): ID[] {
   const out: ID[] = []
-  for (let p = data.topics[id]?.parentId; p; p = data.topics[p]?.parentId ?? null) out.push(p)
+  for (
+    let p = data.topics[id]?.parentId;
+    p;
+    p = data.topics[p]?.parentId ?? null
+  )
+    out.push(p)
   return out
 }
 
 /** Whether `candidateParent` may become the parent of `id` (no cycles). */
-export function canReparent(data: KnowledgeData, id: ID, candidateParent: ID | null) {
+export function canReparent(
+  data: KnowledgeData,
+  id: ID,
+  candidateParent: ID | null
+) {
   if (candidateParent === null) return true
   if (candidateParent === id) return false
   return !ancestorIds(data, candidateParent).includes(id)
@@ -52,7 +65,11 @@ export function canReparent(data: KnowledgeData, id: ID, candidateParent: ID | n
 const CARD_H = 64
 
 /** Nudges a point downward until it no longer overlaps an existing card. */
-export function findFreeSpot(topics: Topic[], start: Point, ignore = new Set<ID>()): Point {
+export function findFreeSpot(
+  topics: Topic[],
+  start: Point,
+  ignore = new Set<ID>()
+): Point {
   const p = { ...start }
   for (let i = 0; i < 200; i++) {
     const hit = topics.some(
@@ -92,15 +109,30 @@ export function placeSibling(data: KnowledgeData, ref: Topic): Point {
 // ---------------------------------------------------------------------------
 // Mutations
 
-function touch(data: KnowledgeData, workspaceId: ID, now: number): KnowledgeData["workspaces"] {
+function touch(
+  data: KnowledgeData,
+  workspaceId: ID,
+  now: number
+): KnowledgeData["workspaces"] {
   const ws = data.workspaces[workspaceId]
-  return ws ? { ...data.workspaces, [workspaceId]: { ...ws, updatedAt: now } } : data.workspaces
+  return ws
+    ? { ...data.workspaces, [workspaceId]: { ...ws, updatedAt: now } }
+    : data.workspaces
 }
 
 /** Shifts sibling orders so that a topic can be inserted at `order`. */
-function makeRoomAt(topics: Record<ID, Topic>, workspaceId: ID, parentId: ID | null, order: number) {
+function makeRoomAt(
+  topics: Record<ID, Topic>,
+  workspaceId: ID,
+  parentId: ID | null,
+  order: number
+) {
   for (const t of Object.values(topics)) {
-    if (t.workspaceId === workspaceId && t.parentId === parentId && t.order >= order) {
+    if (
+      t.workspaceId === workspaceId &&
+      t.parentId === parentId &&
+      t.order >= order
+    ) {
       topics[t.id] = { ...t, order: t.order + 1 }
     }
   }
@@ -117,7 +149,11 @@ export interface AddTopicInput {
   color?: ColorToken | null
 }
 
-export function addTopic(data: KnowledgeData, input: AddTopicInput, now = Date.now()) {
+export function addTopic(
+  data: KnowledgeData,
+  input: AddTopicInput,
+  now = Date.now()
+) {
   const topics = { ...data.topics }
   const siblings = childrenOf(data, input.parentId, input.workspaceId)
   let order = siblings.length ? siblings[siblings.length - 1].order + 1 : 0
@@ -130,7 +166,11 @@ export function addTopic(data: KnowledgeData, input: AddTopicInput, now = Date.n
   const parent = input.parentId ? data.topics[input.parentId] : undefined
   const position =
     input.position ??
-    (after ? placeSibling(data, after) : parent ? placeChild(data, parent) : { x: 0, y: 0 })
+    (after
+      ? placeSibling(data, after)
+      : parent
+        ? placeChild(data, parent)
+        : { x: 0, y: 0 })
 
   const topic: Topic = {
     id: newId("tp"),
@@ -157,9 +197,16 @@ export function addTopic(data: KnowledgeData, input: AddTopicInput, now = Date.n
   }
 }
 
-export type TopicPatch = Partial<Pick<Topic, "title" | "description" | "icon" | "color" | "tagIds">>
+export type TopicPatch = Partial<
+  Pick<Topic, "title" | "description" | "icon" | "color" | "tagIds">
+>
 
-export function updateTopics(data: KnowledgeData, ids: ID[], patch: TopicPatch, now = Date.now()) {
+export function updateTopics(
+  data: KnowledgeData,
+  ids: ID[],
+  patch: TopicPatch,
+  now = Date.now()
+) {
   const topics = { ...data.topics }
   let workspaces = data.workspaces
   for (const id of ids) {
@@ -218,7 +265,10 @@ export function deleteTopics(data: KnowledgeData, ids: ID[], now = Date.now()) {
   return { data: next, removed, count: doomed.size }
 }
 
-export function restoreRecords(data: KnowledgeData, removed: RemovedRecords): KnowledgeData {
+export function restoreRecords(
+  data: KnowledgeData,
+  removed: RemovedRecords
+): KnowledgeData {
   return {
     ...data,
     topics: { ...data.topics, ...removed.topics },
@@ -241,7 +291,9 @@ export interface TopicClipboard {
 export function copyTopics(data: KnowledgeData, ids: ID[]): TopicClipboard {
   // Skip ids whose ancestor is also copied; they come along with it.
   const set = new Set(ids)
-  const rootIds = ids.filter((id) => data.topics[id] && !ancestorIds(data, id).some((a) => set.has(a)))
+  const rootIds = ids.filter(
+    (id) => data.topics[id] && !ancestorIds(data, id).some((a) => set.has(a))
+  )
   const all = new Set<ID>()
   for (const id of rootIds) {
     all.add(id)
@@ -250,9 +302,12 @@ export function copyTopics(data: KnowledgeData, ids: ID[]): TopicClipboard {
   const records: RemovedRecords = emptyData()
   for (const id of all) records.topics[id] = data.topics[id]
   for (const r of Object.values(data.relationships))
-    if (all.has(r.sourceId) && all.has(r.targetId)) records.relationships[r.id] = r
-  for (const n of Object.values(data.notes)) if (all.has(n.topicId)) records.notes[n.id] = n
-  for (const a of Object.values(data.attachments)) if (all.has(a.topicId)) records.attachments[a.id] = a
+    if (all.has(r.sourceId) && all.has(r.targetId))
+      records.relationships[r.id] = r
+  for (const n of Object.values(data.notes))
+    if (all.has(n.topicId)) records.notes[n.id] = n
+  for (const a of Object.values(data.attachments))
+    if (all.has(a.topicId)) records.attachments[a.id] = a
   return { rootIds, records }
 }
 
@@ -265,7 +320,12 @@ export interface PasteOptions {
   afterId?: ID
 }
 
-export function pasteTopics(data: KnowledgeData, clip: TopicClipboard, opts: PasteOptions, now = Date.now()) {
+export function pasteTopics(
+  data: KnowledgeData,
+  clip: TopicClipboard,
+  opts: PasteOptions,
+  now = Date.now()
+) {
   const remap = new Map<ID, ID>()
   for (const id of Object.keys(clip.records.topics)) remap.set(id, newId("tp"))
   const first = clip.records.topics[clip.rootIds[0]]
@@ -279,11 +339,13 @@ export function pasteTopics(data: KnowledgeData, clip: TopicClipboard, opts: Pas
   const after = opts.afterId ? topics[opts.afterId] : undefined
   if (after && after.parentId === opts.parentId) {
     order = after.order + 1
-    for (let i = 0; i < clip.rootIds.length; i++) makeRoomAt(topics, opts.workspaceId, opts.parentId, order)
+    for (let i = 0; i < clip.rootIds.length; i++)
+      makeRoomAt(topics, opts.workspaceId, opts.parentId, order)
   }
 
   // Tags are workspace-scoped: drop tags that don't exist in the target.
-  const validTag = (tagId: ID) => data.tags[tagId]?.workspaceId === opts.workspaceId
+  const validTag = (tagId: ID) =>
+    data.tags[tagId]?.workspaceId === opts.workspaceId
 
   for (const [oldId, t] of Object.entries(clip.records.topics)) {
     const isRoot = clip.rootIds.includes(oldId)
@@ -316,12 +378,23 @@ export function pasteTopics(data: KnowledgeData, clip: TopicClipboard, opts: Pas
   const notes = { ...data.notes }
   for (const n of Object.values(clip.records.notes)) {
     const id = newId("nt")
-    notes[id] = { ...n, id, topicId: remap.get(n.topicId)!, createdAt: now, updatedAt: now }
+    notes[id] = {
+      ...n,
+      id,
+      topicId: remap.get(n.topicId)!,
+      createdAt: now,
+      updatedAt: now,
+    }
   }
   const attachments = { ...data.attachments }
   for (const a of Object.values(clip.records.attachments)) {
     const id = newId("at")
-    attachments[id] = { ...a, id, topicId: remap.get(a.topicId)!, createdAt: now }
+    attachments[id] = {
+      ...a,
+      id,
+      topicId: remap.get(a.topicId)!,
+      createdAt: now,
+    }
   }
 
   const next = { ...data, topics, relationships, notes, attachments }
@@ -338,13 +411,25 @@ export function duplicateTopic(data: KnowledgeData, id: ID, now = Date.now()) {
   const clip = copyTopics(data, [id])
   const subtree = Object.values(clip.records.topics)
   const maxY = Math.max(...subtree.map((s) => s.position.y))
-  const anchor = findFreeSpot(Object.values(data.topics).filter((x) => x.workspaceId === t.workspaceId), {
-    x: t.position.x,
-    y: maxY + LAYOUT.rowGap,
-  })
-  const result = pasteTopics(data, clip, { workspaceId: t.workspaceId, parentId: t.parentId, anchor, afterId: id }, now)
+  const anchor = findFreeSpot(
+    Object.values(data.topics).filter((x) => x.workspaceId === t.workspaceId),
+    {
+      x: t.position.x,
+      y: maxY + LAYOUT.rowGap,
+    }
+  )
+  const result = pasteTopics(
+    data,
+    clip,
+    { workspaceId: t.workspaceId, parentId: t.parentId, anchor, afterId: id },
+    now
+  )
   const copy = result.rootIds[0]
-  if (copy) result.data.topics[copy] = { ...result.data.topics[copy], title: `${t.title} (copy)` }
+  if (copy)
+    result.data.topics[copy] = {
+      ...result.data.topics[copy],
+      title: `${t.title} (copy)`,
+    }
   return result
 }
 
@@ -360,9 +445,11 @@ export function reparentTopic(
   now = Date.now()
 ): KnowledgeData {
   const t = data.topics[id]
-  if (!t || t.parentId === newParentId || !canReparent(data, id, newParentId)) return data
+  if (!t || t.parentId === newParentId || !canReparent(data, id, newParentId))
+    return data
   const parent = newParentId ? data.topics[newParentId] : undefined
-  if (newParentId && (!parent || parent.workspaceId !== t.workspaceId)) return data
+  if (newParentId && (!parent || parent.workspaceId !== t.workspaceId))
+    return data
 
   const siblings = childrenOf(data, newParentId, t.workspaceId)
   const order = siblings.length ? siblings[siblings.length - 1].order + 1 : 0
@@ -387,7 +474,10 @@ export function reparentTopic(
   const topics = { ...data.topics }
   for (const sid of subtree) {
     const s = topics[sid]
-    topics[sid] = { ...s, position: { x: s.position.x + dx, y: s.position.y + dy } }
+    topics[sid] = {
+      ...s,
+      position: { x: s.position.x + dx, y: s.position.y + dy },
+    }
   }
   topics[id] = { ...topics[id], parentId: newParentId, order, updatedAt: now }
   if (parent?.collapsed) topics[parent.id] = { ...parent, collapsed: false }
@@ -395,7 +485,12 @@ export function reparentTopic(
 }
 
 /** Moves a topic one step up or down among its siblings. */
-export function shiftOrder(data: KnowledgeData, id: ID, delta: -1 | 1, now = Date.now()) {
+export function shiftOrder(
+  data: KnowledgeData,
+  id: ID,
+  delta: -1 | 1,
+  now = Date.now()
+) {
   const t = data.topics[id]
   if (!t) return data
   const siblings = childrenOf(data, t.parentId, t.workspaceId)
@@ -410,11 +505,19 @@ export function shiftOrder(data: KnowledgeData, id: ID, delta: -1 | 1, now = Dat
 }
 
 /** Re-runs the tidy tree layout for one workspace. */
-export function tidyLayout(data: KnowledgeData, workspaceId: ID, now = Date.now()): KnowledgeData {
-  const list = Object.values(data.topics).filter((t) => t.workspaceId === workspaceId)
+export function tidyLayout(
+  data: KnowledgeData,
+  workspaceId: ID,
+  now = Date.now()
+): KnowledgeData {
+  const list = Object.values(data.topics).filter(
+    (t) => t.workspaceId === workspaceId
+  )
   if (!list.length) return data
   // Keep the first root roughly where it is so the camera doesn't jump.
-  const firstRoot = list.filter((t) => !t.parentId).sort((a, b) => a.order - b.order)[0]
+  const firstRoot = list
+    .filter((t) => !t.parentId)
+    .sort((a, b) => a.order - b.order)[0]
   const raw = layoutTree(list)
   const dx = firstRoot ? firstRoot.position.x - raw[firstRoot.id].x : 0
   const dy = firstRoot ? firstRoot.position.y - raw[firstRoot.id].y : 0

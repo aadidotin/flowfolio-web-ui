@@ -2,6 +2,8 @@ import "@xyflow/react/dist/style.css"
 
 import {
   Background,
+  ConnectionMode,
+  Panel,
   BackgroundVariant,
   MiniMap,
   ReactFlow,
@@ -14,7 +16,7 @@ import {
   type OnNodeDrag,
   type XYPosition,
 } from "@xyflow/react"
-import { NetworkIcon, PlusIcon } from "lucide-react"
+import { Link2Icon, NetworkIcon, PlusIcon, SearchIcon } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "react-router"
 import { useShallow } from "zustand/react/shallow"
@@ -33,10 +35,10 @@ import { CanvasContextMenu } from "./canvas-context-menu"
 import { CanvasToolbar, MAX_ZOOM, MIN_ZOOM } from "./canvas-toolbar"
 import { HierarchyEdge, RelationshipEdge } from "./edges"
 import { buildGraph, type CanvasEdge, type TopicFlowNode } from "./graph"
-import { MoveTopicDialog } from "./move-topic-dialog"
+import { ConnectTopicDialog, MoveTopicDialog } from "./topic-dialogs"
 import { TopicNode } from "./topic-node"
 import { useCanvasShortcuts } from "./use-canvas-shortcuts"
-import { useTopicCommands } from "./use-topic-commands"
+import { relationshipIdFromEdge, useTopicCommands } from "./use-topic-commands"
 
 const nodeTypes: NodeTypes = { topic: TopicNode as NodeTypes[string] }
 const edgeTypes: EdgeTypes = {
@@ -80,9 +82,17 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
     return counts
   }, [notes])
 
+  const showRelationships = useUIStore((s) => s.showRelationships)
   const graph = useMemo(
-    () => buildGraph({ topics, relationships, tags, noteCounts }),
-    [topics, relationships, tags, noteCounts]
+    () =>
+      buildGraph({
+        topics,
+        relationships,
+        tags,
+        noteCounts,
+        showRelationships,
+      }),
+    [topics, relationships, tags, noteCounts, showRelationships]
   )
 
   // ---- Canvas-only state ------------------------------------------------
@@ -293,7 +303,32 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
           onEdgesChange={onEdgesChange}
           onNodeDrag={onNodeDrag}
           onNodeDragStop={onNodeDragStop}
-          onNodeClick={(_e, node) => setActiveTopic(node.id)}
+          onNodeClick={(_e, node) => {
+            const from = useCanvasStore.getState().connectingFromId
+            if (from) {
+              if (from !== node.id) commands.connect(from, node.id)
+              return
+            }
+            setActiveTopic(node.id)
+          }}
+          onPaneClick={() => {
+            const canvas = useCanvasStore.getState()
+            if (canvas.connectingFromId) canvas.stopConnecting()
+            canvas.setEditingRelationship(null)
+          }}
+          onEdgeClick={(_e, edge) => {
+            const relId = relationshipIdFromEdge(edge.id)
+            if (relId) useCanvasStore.getState().setEditingRelationship(relId)
+          }}
+          onConnect={(c) => commands.connect(c.source, c.target)}
+          isValidConnection={(c) => c.source !== c.target}
+          connectionMode={ConnectionMode.Loose}
+          connectionRadius={24}
+          connectionLineStyle={{
+            stroke: "var(--primary)",
+            strokeWidth: 2,
+            strokeDasharray: "6 5",
+          }}
           onMoveEnd={(_e, viewport) => saveViewport(workspaceId, viewport)}
           defaultViewport={
             initialCamera === "saved" ? savedViewport : undefined
@@ -307,7 +342,8 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
           selectionKeyCode="Shift"
           multiSelectionKeyCode={["Meta", "Control", "Shift"]}
           deleteKeyCode={null}
-          nodesConnectable={false}
+          nodesConnectable
+          elevateEdgesOnSelect={false}
           zoomOnDoubleClick={false}
           nodeDragThreshold={2}
           elevateNodesOnSelect
@@ -316,6 +352,7 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
           aria-label="Topic map"
         >
           <Background variant={BackgroundVariant.Dots} gap={20} size={1.3} />
+          <ConnectBanner onCancel={commands.cancelConnect} />
           <CanvasToolbar
             onFitView={fitView}
             onAddTopic={() => commands.createIndependent()}
@@ -359,7 +396,39 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
           </div>
         )}
         <MoveTopicDialog workspaceId={workspaceId} commands={commands} />
+        <ConnectTopicDialog workspaceId={workspaceId} commands={commands} />
       </div>
     </CanvasContextMenu>
+  )
+}
+
+/** Shown while choosing the target of a new connection. */
+function ConnectBanner({ onCancel }: { onCancel: () => void }) {
+  const fromId = useCanvasStore((s) => s.connectingFromId)
+  const from = useKnowledgeStore((s) => (fromId ? s.topics[fromId] : undefined))
+  if (!from) return null
+  return (
+    <Panel position="top-center" className="mt-3!">
+      <div
+        role="status"
+        className="flex animate-in items-center gap-2 rounded-full border bg-background py-1 pr-1 pl-3 text-sm shadow-md fade-in-0 slide-in-from-top-2"
+      >
+        <Link2Icon className="size-4 text-primary" />
+        <span>
+          Click a topic to connect{" "}
+          <span className="font-medium">“{from.title || "Untitled"}”</span>
+        </span>
+        <Button
+          size="xs"
+          variant="ghost"
+          onClick={() => useCanvasStore.getState().setConnectPickerOpen(true)}
+        >
+          <SearchIcon /> Search
+        </Button>
+        <Button size="xs" variant="secondary" onClick={onCancel}>
+          Cancel <span className="text-muted-foreground">Esc</span>
+        </Button>
+      </div>
+    </Panel>
   )
 }

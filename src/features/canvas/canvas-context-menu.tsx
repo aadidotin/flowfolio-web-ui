@@ -15,6 +15,10 @@ import {
   PaletteIcon,
   PencilIcon,
   PlusIcon,
+  SearchIcon,
+  ArrowRightLeftIcon,
+  SplineIcon,
+  MoveRightIcon,
   SquareDashedMousePointerIcon,
   Trash2Icon,
   TypeIcon,
@@ -27,6 +31,8 @@ import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
+  ContextMenuRadioGroup,
+  ContextMenuRadioItem,
   ContextMenuSeparator,
   ContextMenuShortcut,
   ContextMenuSub,
@@ -35,15 +41,27 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu"
 import { COLORS, COLOR_TOKENS } from "@/domain/colors"
+import {
+  DIRECTIONS,
+  LINE_STYLES,
+  RELATIONSHIP_TYPES,
+} from "@/domain/relationship-ops"
 import { childrenOf } from "@/domain/topic-ops"
 import type { ColorToken, ID, Point } from "@/domain/types"
 import { MOD_KEY } from "@/components/app/app-sidebar"
 import { useCanvasStore } from "@/store/canvas-store"
 import { useKnowledgeStore } from "@/store/knowledge-store"
-import type { TopicCommands } from "./use-topic-commands"
+import {
+  relationshipEdgeId,
+  relationshipIdFromEdge,
+  type TopicCommands,
+} from "./use-topic-commands"
 
 type MenuTarget =
-  { kind: "topic"; topicId: ID; ids: ID[] } | { kind: "pane"; at: Point } | null
+  | { kind: "topic"; topicId: ID; ids: ID[] }
+  | { kind: "relationship"; relationshipId: ID }
+  | { kind: "pane"; at: Point }
+  | null
 
 function ColorSubmenu({ onPick }: { onPick: (c: ColorToken | null) => void }) {
   return (
@@ -91,7 +109,17 @@ export function CanvasContextMenu({
     }
     const nodeEl = el.closest<HTMLElement>(".react-flow__node")
     const canvas = useCanvasStore.getState()
-    if (nodeEl?.dataset.id) {
+    const relId =
+      el.closest<HTMLElement>("[data-relationship-id]")?.dataset
+        .relationshipId ??
+      relationshipIdFromEdge(
+        el.closest<HTMLElement>(".react-flow__edge")?.dataset.id ?? ""
+      )
+    if (relId) {
+      canvas.setSelection([], [relationshipEdgeId(relId)])
+      canvas.setEditingRelationship(null)
+      setTarget({ kind: "relationship", relationshipId: relId })
+    } else if (nodeEl?.dataset.id) {
       const id = nodeEl.dataset.id
       let ids = canvas.selectedTopicIds
       if (!ids.includes(id)) {
@@ -119,6 +147,12 @@ export function CanvasContextMenu({
         )}
         {target?.kind === "topic" && target.ids.length <= 1 && (
           <TopicItems topicId={target.topicId} commands={commands} />
+        )}
+        {target?.kind === "relationship" && (
+          <RelationshipItems
+            relationshipId={target.relationshipId}
+            commands={commands}
+          />
         )}
         {target?.kind === "pane" && (
           <>
@@ -186,9 +220,17 @@ function TopicItems({
         <PlusIcon /> Add sibling
         <ContextMenuShortcut>Enter</ContextMenuShortcut>
       </ContextMenuItem>
-      <ContextMenuItem disabled>
+      <ContextMenuItem onSelect={() => commands.startConnect(topicId)}>
         <Link2Icon /> Add connection
-        <ContextMenuShortcut>Soon</ContextMenuShortcut>
+        <ContextMenuShortcut>C</ContextMenuShortcut>
+      </ContextMenuItem>
+      <ContextMenuItem
+        onSelect={() => {
+          commands.startConnect(topicId)
+          useCanvasStore.getState().setConnectPickerOpen(true)
+        }}
+      >
+        <SearchIcon /> Connect to…
       </ContextMenuItem>
       <ContextMenuSeparator />
       <ContextMenuItem
@@ -290,6 +332,94 @@ function MultiTopicItems({
         onSelect={() => commands.remove(ids)}
       >
         <Trash2Icon /> Delete {ids.length} topics
+        <ContextMenuShortcut>Del</ContextMenuShortcut>
+      </ContextMenuItem>
+    </>
+  )
+}
+
+function RelationshipItems({
+  relationshipId,
+  commands,
+}: {
+  relationshipId: ID
+  commands: TopicCommands
+}) {
+  const r = useKnowledgeStore((s) => s.relationships[relationshipId])
+  if (!r) return null
+  const set = (patch: Parameters<TopicCommands["updateRelationship"]>[1]) =>
+    commands.updateRelationship([r.id], patch)
+  return (
+    <>
+      <ContextMenuItem
+        onSelect={() => {
+          useCanvasStore.getState().setSelection([], [relationshipEdgeId(r.id)])
+          useCanvasStore.getState().setEditingRelationship(r.id)
+        }}
+      >
+        <PencilIcon /> Edit connection…
+      </ContextMenuItem>
+      <ContextMenuSub>
+        <ContextMenuSubTrigger>
+          <Link2Icon /> Relationship
+        </ContextMenuSubTrigger>
+        <ContextMenuSubContent className="w-44">
+          <ContextMenuRadioGroup
+            value={r.type}
+            onValueChange={(v) => set({ type: v as typeof r.type })}
+          >
+            {RELATIONSHIP_TYPES.map((t) => (
+              <ContextMenuRadioItem key={t.value} value={t.value}>
+                {t.label}
+              </ContextMenuRadioItem>
+            ))}
+          </ContextMenuRadioGroup>
+        </ContextMenuSubContent>
+      </ContextMenuSub>
+      <ContextMenuSub>
+        <ContextMenuSubTrigger>
+          <MoveRightIcon /> Direction
+        </ContextMenuSubTrigger>
+        <ContextMenuSubContent className="w-44">
+          <ContextMenuRadioGroup
+            value={r.direction}
+            onValueChange={(v) => set({ direction: v as typeof r.direction })}
+          >
+            {DIRECTIONS.map((d) => (
+              <ContextMenuRadioItem key={d.value} value={d.value}>
+                {d.label}
+              </ContextMenuRadioItem>
+            ))}
+          </ContextMenuRadioGroup>
+        </ContextMenuSubContent>
+      </ContextMenuSub>
+      <ContextMenuSub>
+        <ContextMenuSubTrigger>
+          <SplineIcon /> Line style
+        </ContextMenuSubTrigger>
+        <ContextMenuSubContent className="w-40">
+          <ContextMenuRadioGroup
+            value={r.lineStyle}
+            onValueChange={(v) => set({ lineStyle: v as typeof r.lineStyle })}
+          >
+            {LINE_STYLES.map((l) => (
+              <ContextMenuRadioItem key={l.value} value={l.value}>
+                {l.label}
+              </ContextMenuRadioItem>
+            ))}
+          </ContextMenuRadioGroup>
+        </ContextMenuSubContent>
+      </ContextMenuSub>
+      <ColorSubmenu onPick={(color) => set({ color })} />
+      <ContextMenuItem onSelect={() => commands.reverseRelationship(r.id)}>
+        <ArrowRightLeftIcon /> Swap source and target
+      </ContextMenuItem>
+      <ContextMenuSeparator />
+      <ContextMenuItem
+        variant="destructive"
+        onSelect={() => commands.removeRelationships([r.id])}
+      >
+        <Trash2Icon /> Remove connection
         <ContextMenuShortcut>Del</ContextMenuShortcut>
       </ContextMenuItem>
     </>

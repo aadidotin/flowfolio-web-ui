@@ -1,6 +1,7 @@
 import {
   BaseEdge,
   EdgeLabelRenderer,
+  EdgeToolbar,
   getBezierPath,
   Position,
   useInternalNode,
@@ -13,7 +14,10 @@ import { cn } from "cn"
 import { colorValue } from "@/domain/colors"
 import { LAYOUT } from "@/domain/layout"
 import { useCanvasStore } from "@/store/canvas-store"
+import { useKnowledgeStore } from "@/store/knowledge-store"
 import type { HierarchyFlowEdge, RelationshipFlowEdge } from "./graph"
+import { RelationshipEditor } from "./relationship-editor"
+import { useTopicCommands } from "./use-topic-commands"
 
 /** Parent → child connector: a subtle solid curve. */
 export const HierarchyEdge = memo(function HierarchyEdge(
@@ -108,7 +112,10 @@ function relationshipPath(a: Rect, b: Rect) {
     const sy = a.y + a.h / 2
     const tx = b.x + b.w
     const ty = b.y + b.h / 2
-    const bulge = 48 + Math.min(Math.abs(ty - sy) * 0.18, 140)
+    // The curve peaks at ~0.75 × bulge past the cards; keep that inside the
+    // gutter between columns so the arc never crosses the next column.
+    const gutter = LAYOUT.columnGap - LAYOUT.cardWidth
+    const bulge = Math.min(36 + Math.abs(ty - sy) * 0.08, gutter * 0.85)
     const cx = Math.max(sx, tx) + bulge
     const path = `M${sx},${sy} C${cx},${sy} ${cx},${ty} ${tx},${ty}`
     // Midpoint of the cubic at t = 0.5.
@@ -156,12 +163,29 @@ export const RelationshipEdge = memo(function RelationshipEdge(
       s.selectedTopicIds.includes(source) || s.selectedTopicIds.includes(target)
   )
 
+  const relId = data?.relationship.id
+  const editing = useCanvasStore(
+    (s) => !!relId && s.editingRelationshipId === relId
+  )
+  const relationship = useKnowledgeStore((s) =>
+    relId ? s.relationships[relId] : undefined
+  )
+  const commands = useTopicCommands(data?.relationship.workspaceId ?? "")
+
   if (!sourceNode || !targetNode || !data) return null
   const a = rectOf(sourceNode)
   const b = rectOf(targetNode)
 
   const { path, labelX, labelY } = relationshipPath(a, b)
   const color = colorValue(data.color ?? "slate")
+  const active = selected || editing
+
+  const openEditor = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    const canvas = useCanvasStore.getState()
+    canvas.setSelection([], [id])
+    canvas.setEditingRelationship(data.relationship.id)
+  }
 
   return (
     <>
@@ -170,11 +194,12 @@ export const RelationshipEdge = memo(function RelationshipEdge(
         path={path}
         markerEnd={markerEnd}
         markerStart={markerStart}
-        interactionWidth={16}
+        interactionWidth={18}
         className={cn(
           "relationship-edge",
-          dimmed && "is-dimmed",
-          (selected || emphasized) && "is-emphasized"
+          dimmed && !active && "is-dimmed",
+          (active || emphasized) && "is-emphasized",
+          active && "is-selected"
         )}
         style={{
           stroke: color,
@@ -182,21 +207,45 @@ export const RelationshipEdge = memo(function RelationshipEdge(
           opacity: data.rerouted ? 0.55 : undefined,
         }}
       />
-      {data.label && (
-        <EdgeLabelRenderer>
-          <div
-            className={cn(
-              "nodrag nopan pointer-events-auto absolute rounded-full border bg-background px-2 py-0.5 text-[11px] leading-4 whitespace-nowrap text-muted-foreground shadow-xs transition-opacity",
-              dimmed && "opacity-25",
-              (selected || emphasized) && "border-foreground/20 text-foreground"
-            )}
-            style={{
-              transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
-            }}
-          >
-            {data.label}
-          </div>
-        </EdgeLabelRenderer>
+      <EdgeLabelRenderer>
+        <button
+          type="button"
+          data-relationship-id={data.relationship.id}
+          onClick={openEditor}
+          title={
+            data.rerouted
+              ? "Connected to a topic inside this collapsed branch"
+              : "Edit connection"
+          }
+          className={cn(
+            "nodrag nopan pointer-events-auto absolute cursor-pointer rounded-full border bg-background text-[11px] leading-4 whitespace-nowrap text-muted-foreground shadow-xs transition-[opacity,border-color,color] hover:border-foreground/30 hover:text-foreground",
+            data.label
+              ? "px-2 py-0.5"
+              : "size-2.5 p-0 opacity-0 hover:opacity-100",
+            dimmed && !active && "opacity-25",
+            (active || emphasized) && "border-foreground/20 text-foreground",
+            active && "border-primary/50 ring-2 ring-primary/20",
+            !data.label && active && "opacity-100"
+          )}
+          style={{
+            transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+          }}
+        >
+          {data.label}
+        </button>
+      </EdgeLabelRenderer>
+      {editing && relationship && (
+        <EdgeToolbar
+          edgeId={id}
+          style={{ zIndex: 2000 }}
+          x={labelX}
+          y={labelY + 14}
+          isVisible
+          alignX="center"
+          alignY="top"
+        >
+          <RelationshipEditor relationship={relationship} commands={commands} />
+        </EdgeToolbar>
       )}
     </>
   )

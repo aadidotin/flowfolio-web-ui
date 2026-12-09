@@ -71,7 +71,10 @@ export const TEMPLATES: WorkspaceTemplate[] = [
                       },
                     ],
                     links: [
-                      { title: "Laravel docs", url: "https://laravel.com/docs" },
+                      {
+                        title: "Laravel docs",
+                        url: "https://laravel.com/docs",
+                      },
                     ],
                   },
                   { title: "Symfony", tags: ["framework"] },
@@ -92,7 +95,8 @@ export const TEMPLATES: WorkspaceTemplate[] = [
                   {
                     title: "FastAPI",
                     tags: ["framework"],
-                    description: "Async Python APIs with type-driven validation.",
+                    description:
+                      "Async Python APIs with type-driven validation.",
                   },
                 ],
               },
@@ -128,7 +132,12 @@ export const TEMPLATES: WorkspaceTemplate[] = [
       { from: "FastAPI", to: "PostgreSQL", type: "uses" },
       { from: "Laravel", to: "REST APIs", type: "implements" },
       { from: "Python", to: "Data Analytics", type: "related" },
-      { from: "TypeScript", to: "JavaScript", type: "depends-on", label: "superset of" },
+      {
+        from: "TypeScript",
+        to: "JavaScript",
+        type: "depends-on",
+        label: "superset of",
+      },
       { from: "Django", to: "PostgreSQL", type: "uses" },
     ],
   },
@@ -179,14 +188,19 @@ export const TEMPLATES: WorkspaceTemplate[] = [
       },
     ],
     relations: [
-      { from: "Mitochondria", to: "Cellular respiration", type: "prerequisite" },
+      {
+        from: "Mitochondria",
+        to: "Cellular respiration",
+        type: "prerequisite",
+      },
       { from: "DNA replication", to: "Mendelian inheritance", type: "related" },
     ],
   },
   {
     id: "software-architecture",
     name: "Software Architecture",
-    description: "Services, data stores and integrations with their dependencies mapped out.",
+    description:
+      "Services, data stores and integrations with their dependencies mapped out.",
     icon: "🏗️",
     color: "violet",
     category: "Engineering",
@@ -224,8 +238,18 @@ export const TEMPLATES: WorkspaceTemplate[] = [
       { from: "Web app", to: "API Gateway", type: "depends-on" },
       { from: "Mobile app", to: "API Gateway", type: "depends-on" },
       { from: "API Gateway", to: "Auth Service", type: "uses" },
-      { from: "Billing Service", to: "Event Bus", type: "uses", label: "publishes" },
-      { from: "Notification Service", to: "Event Bus", type: "uses", label: "subscribes" },
+      {
+        from: "Billing Service",
+        to: "Event Bus",
+        type: "uses",
+        label: "publishes",
+      },
+      {
+        from: "Notification Service",
+        to: "Event Bus",
+        type: "uses",
+        label: "subscribes",
+      },
       { from: "Billing Service", to: "Primary DB", type: "depends-on" },
     ],
   },
@@ -242,7 +266,13 @@ export const TEMPLATES: WorkspaceTemplate[] = [
         icon: "🚀",
         color: "emerald",
         children: [
-          { title: "Goals", children: [{ title: "Increase signups" }, { title: "Faster load times" }] },
+          {
+            title: "Goals",
+            children: [
+              { title: "Increase signups" },
+              { title: "Faster load times" },
+            ],
+          },
           {
             title: "Milestones",
             children: [
@@ -259,7 +289,8 @@ export const TEMPLATES: WorkspaceTemplate[] = [
             notes: [
               {
                 title: "Kickoff",
-                content: "<h2>Kickoff</h2><p>Agreed on scope and a <strong>Q3</strong> launch.</p>",
+                content:
+                  "<h2>Kickoff</h2><p>Agreed on scope and a <strong>Q3</strong> launch.</p>",
               },
             ],
           },
@@ -270,7 +301,12 @@ export const TEMPLATES: WorkspaceTemplate[] = [
       { from: "M2 · Design", to: "M1 · Discovery", type: "depends-on" },
       { from: "M3 · Build", to: "M2 · Design", type: "depends-on" },
       { from: "M4 · Launch", to: "M3 · Build", type: "depends-on" },
-      { from: "Content migration", to: "M3 · Build", type: "related", label: "threatens" },
+      {
+        from: "Content migration",
+        to: "M3 · Build",
+        type: "related",
+        label: "threatens",
+      },
     ],
   },
   {
@@ -296,21 +332,33 @@ export const TEMPLATES: WorkspaceTemplate[] = [
           },
           {
             title: "Findings",
-            children: [{ title: "REM supports procedural memory" }, { title: "Slow-wave sleep and recall" }],
+            children: [
+              { title: "REM supports procedural memory" },
+              { title: "Slow-wave sleep and recall" },
+            ],
           },
           { title: "Open questions" },
         ],
       },
     ],
     relations: [
-      { from: "REM supports procedural memory", to: "Walker 2017", type: "references" },
-      { from: "Slow-wave sleep and recall", to: "Stickgold 2005", type: "references" },
+      {
+        from: "REM supports procedural memory",
+        to: "Walker 2017",
+        type: "references",
+      },
+      {
+        from: "Slow-wave sleep and recall",
+        to: "Stickgold 2005",
+        type: "references",
+      },
     ],
   },
   {
     id: "business-strategy",
     name: "Business Strategy",
-    description: "Market, customers and initiatives aligned to strategic pillars.",
+    description:
+      "Market, customers and initiatives aligned to strategic pillars.",
     icon: "📈",
     color: "rose",
     category: "Business",
@@ -320,19 +368,46 @@ export const TEMPLATES: WorkspaceTemplate[] = [
         icon: "📈",
         color: "rose",
         children: [
-          { title: "Market", children: [{ title: "Competitors" }, { title: "Trends" }] },
-          { title: "Customers", children: [{ title: "SMB segment" }, { title: "Enterprise segment" }] },
+          {
+            title: "Market",
+            children: [{ title: "Competitors" }, { title: "Trends" }],
+          },
+          {
+            title: "Customers",
+            children: [
+              { title: "SMB segment" },
+              { title: "Enterprise segment" },
+            ],
+          },
           {
             title: "Initiatives",
-            children: [{ title: "Self-serve onboarding" }, { title: "Enterprise SSO" }],
+            children: [
+              { title: "Self-serve onboarding" },
+              { title: "Enterprise SSO" },
+            ],
           },
         ],
       },
     ],
     relations: [
-      { from: "Self-serve onboarding", to: "SMB segment", type: "related", label: "targets" },
-      { from: "Enterprise SSO", to: "Enterprise segment", type: "related", label: "targets" },
-      { from: "Trends", to: "Initiatives", type: "references", label: "informs" },
+      {
+        from: "Self-serve onboarding",
+        to: "SMB segment",
+        type: "related",
+        label: "targets",
+      },
+      {
+        from: "Enterprise SSO",
+        to: "Enterprise segment",
+        type: "related",
+        label: "targets",
+      },
+      {
+        from: "Trends",
+        to: "Initiatives",
+        type: "references",
+        label: "informs",
+      },
     ],
   },
   {
@@ -346,12 +421,19 @@ export const TEMPLATES: WorkspaceTemplate[] = [
       {
         title: "Areas",
         icon: "🧭",
-        children: [{ title: "Health" }, { title: "Career" }, { title: "Finances" }],
+        children: [
+          { title: "Health" },
+          { title: "Career" },
+          { title: "Finances" },
+        ],
       },
       {
         title: "Projects",
         icon: "🎯",
-        children: [{ title: "Run a half marathon" }, { title: "Learn Spanish" }],
+        children: [
+          { title: "Run a half marathon" },
+          { title: "Learn Spanish" },
+        ],
       },
       {
         title: "Resources",

@@ -1,4 +1,10 @@
-import { Handle, NodeToolbar, Position, type NodeProps } from "@xyflow/react"
+import {
+  Handle,
+  NodeToolbar,
+  Position,
+  useConnection,
+  type NodeProps,
+} from "@xyflow/react"
 import {
   ChevronLeftIcon,
   CornerDownRightIcon,
@@ -64,7 +70,19 @@ export const TopicNode = memo(function TopicNode({
   const hover = useHoverIntent(id)
   const someoneHovered = useCanvasStore((s) => s.hoveredTopicId !== null)
   const dragInProgress = useCanvasStore((s) => s.dropTargetId !== null)
+  // Connecting: either dragging from a link handle, or click-to-connect mode.
+  const connectingFromHere = useCanvasStore((s) => s.connectingFromId === id)
+  const clickConnectMode = useCanvasStore((s) => s.connectingFromId !== null)
+  const dragConnecting = useConnection((c) => c.inProgress)
+  const dragConnectSource = useConnection((c) =>
+    c.inProgress ? c.fromNode.id : null
+  )
+  const isConnectTarget =
+    (clickConnectMode && !connectingFromHere) ||
+    (dragConnecting && dragConnectSource !== id)
   const showActions =
+    !clickConnectMode &&
+    !dragConnecting &&
     (hover.hovered || (singleSelected && !someoneHovered)) &&
     !dragging &&
     !dragInProgress &&
@@ -110,7 +128,11 @@ export const TopicNode = memo(function TopicNode({
           isActive && "border-primary ring-4 ring-primary/25",
           dragging && "scale-[1.02] shadow-lg",
           isDropTarget &&
-            "border-primary bg-primary/5 ring-4 ring-primary/30 ring-offset-2 ring-offset-background"
+            "border-primary bg-primary/5 ring-4 ring-primary/30 ring-offset-2 ring-offset-background",
+          isConnectTarget &&
+            "cursor-crosshair hover:border-primary hover:ring-4 hover:ring-primary/25",
+          connectingFromHere &&
+            "border-dashed border-primary ring-4 ring-primary/20"
         )}
         style={{
           width: LAYOUT.cardWidth,
@@ -126,6 +148,17 @@ export const TopicNode = memo(function TopicNode({
           id="in"
           className="topic-handle"
           isConnectable={false}
+        />
+        {/* While a connection is being dragged, the whole card is a drop zone. */}
+        <Handle
+          type="target"
+          position={Position.Top}
+          id="rel-in"
+          className={cn(
+            "connect-target-handle",
+            dragConnecting && dragConnectSource !== id && "is-active"
+          )}
+          isConnectableStart={false}
         />
 
         {accent && !isRoot && (
@@ -221,6 +254,18 @@ export const TopicNode = memo(function TopicNode({
           id="out"
           className="topic-handle"
           isConnectable={false}
+        />
+        {/* Drag from here to connect this topic to any other topic. */}
+        <Handle
+          type="source"
+          position={Position.Bottom}
+          id="rel-out"
+          title="Drag to connect"
+          aria-label={`Connect ${topic.title} to another topic`}
+          className={cn(
+            "connect-source-handle",
+            (hover.hovered || selected) && !dragging && !editing && "is-visible"
+          )}
         />
 
         {childCount > 0 && (

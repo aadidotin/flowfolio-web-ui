@@ -24,6 +24,12 @@ interface CanvasState {
   /** Topic awaiting a "Move to…" destination. */
   movingTopicId: ID | null
   hoveredTopicId: ID | null
+  /** Source topic while picking a connection target (click-to-connect mode). */
+  connectingFromId: ID | null
+  /** Relationship whose editor is open. */
+  editingRelationshipId: ID | null
+  /** Whether the searchable "connect to…" picker is open. */
+  connectPickerOpen: boolean
 
   setSelection: (topicIds: ID[], edgeIds?: string[]) => void
   setActiveTopic: (id: ID | null) => void
@@ -35,6 +41,10 @@ interface CanvasState {
   openDetailsEditor: (id: ID | null) => void
   setMovingTopic: (id: ID | null) => void
   setHoveredTopic: (id: ID | null) => void
+  startConnecting: (fromId: ID) => void
+  stopConnecting: () => void
+  setEditingRelationship: (id: ID | null) => void
+  setConnectPickerOpen: (open: boolean) => void
   reset: () => void
 }
 
@@ -51,6 +61,9 @@ const initial = {
   detailsEditorId: null as ID | null,
   movingTopicId: null as ID | null,
   hoveredTopicId: null as ID | null,
+  connectingFromId: null as ID | null,
+  editingRelationshipId: null as ID | null,
+  connectPickerOpen: false,
 }
 
 export const useCanvasStore = create<CanvasState>()((set) => ({
@@ -75,5 +88,16 @@ export const useCanvasStore = create<CanvasState>()((set) => ({
   openDetailsEditor: (detailsEditorId) => set({ detailsEditorId }),
   setMovingTopic: (movingTopicId) => set({ movingTopicId }),
   setHoveredTopic: (hoveredTopicId) => set({ hoveredTopicId }),
+  startConnecting: (connectingFromId) =>
+    set({
+      connectingFromId,
+      editingRelationshipId: null,
+      detailsEditorId: null,
+    }),
+  stopConnecting: () =>
+    set({ connectingFromId: null, connectPickerOpen: false }),
+  setEditingRelationship: (editingRelationshipId) =>
+    set({ editingRelationshipId }),
+  setConnectPickerOpen: (connectPickerOpen) => set({ connectPickerOpen }),
   reset: () => set(initial),
 }))

@@ -9,13 +9,25 @@ import {
   descendantIds,
   findFreeSpot,
 } from "@/domain/topic-ops"
-import type { ColorToken, ID, KnowledgeData, Point } from "@/domain/types"
+import type { RelationshipPatch } from "@/domain/relationship-ops"
+import type {
+  ColorToken,
+  ID,
+  KnowledgeData,
+  Point,
+  RelationshipType,
+} from "@/domain/types"
 import { clipboard, useCanvasStore } from "@/store/canvas-store"
 import { useKnowledgeStore } from "@/store/knowledge-store"
 import { useUIStore } from "@/store/ui-store"
 
 const data = (): KnowledgeData => useKnowledgeStore.getState()
 const canvas = () => useCanvasStore.getState()
+
+/** Canvas edge id for a relationship record (and back). */
+export const relationshipEdgeId = (id: ID) => `r:${id}`
+export const relationshipIdFromEdge = (edgeId: string) =>
+  edgeId.startsWith("r:") ? edgeId.slice(2) : null
 
 export type NavDirection = "parent" | "child" | "prev" | "next"
 
@@ -270,6 +282,64 @@ export function useTopicCommands(workspaceId: ID) {
       },
 
       /** Keyboard navigation through the hierarchy. */
+      // ---- Independent relationships -------------------------------------
+
+      /** Enter click-to-connect mode from a topic. */
+      startConnect(fromId: ID) {
+        canvas().startConnecting(fromId)
+        canvas().setSelection([fromId])
+      },
+
+      cancelConnect() {
+        canvas().stopConnecting()
+      },
+
+      /** Creates a relationship and opens its editor. */
+      connect(sourceId: ID, targetId: ID, type?: RelationshipType) {
+        canvas().stopConnecting()
+        const result = store().addRelationship({ sourceId, targetId, type })
+        if (!result.ok) {
+          if (result.reason === "duplicate" && result.existingId) {
+            toast("These topics are already connected")
+            canvas().setSelection([], [relationshipEdgeId(result.existingId)])
+            canvas().setEditingRelationship(result.existingId)
+          } else if (result.reason === "same-topic") {
+            toast("A topic can't be connected to itself")
+          }
+          return null
+        }
+        canvas().setSelection([], [relationshipEdgeId(result.id)])
+        canvas().setEditingRelationship(result.id)
+        // Make sure the relationship is visible.
+        if (!useUIStore.getState().showRelationships)
+          useUIStore.getState().toggleRelationships()
+        return result.id
+      },
+
+      updateRelationship(ids: ID[], patch: RelationshipPatch) {
+        store().updateRelationships(ids, patch)
+      },
+
+      reverseRelationship(id: ID) {
+        store().reverseRelationship(id)
+      },
+
+      removeRelationships(ids: ID[]) {
+        if (!ids.length) return
+        const { removed, count } = store().deleteRelationships(ids)
+        canvas().setEditingRelationship(null)
+        canvas().setSelection(canvas().selectedTopicIds, [])
+        toast(
+          count === 1 ? "Connection removed" : `${count} connections removed`,
+          {
+            action: {
+              label: "Undo",
+              onClick: () => store().restoreRecords(removed),
+            },
+          }
+        )
+      },
+
       navigate(from: ID, dir: NavDirection) {
         const d = data()
         const t = d.topics[from]

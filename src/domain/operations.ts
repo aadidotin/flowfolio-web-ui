@@ -27,24 +27,35 @@ export function buildWorkspace(input: NewWorkspaceInput, now = Date.now()) {
         data.topics[root.id] = root
         return data
       })()
-  const data: KnowledgeData = { ...content, workspaces: { [workspace.id]: workspace } }
+  const data: KnowledgeData = {
+    ...content,
+    workspaces: { [workspace.id]: workspace },
+  }
   return { workspace, data }
 }
 
 /** Removes a workspace and everything scoped to it. */
-export function removeWorkspace(data: KnowledgeData, workspaceId: ID): KnowledgeData {
+export function removeWorkspace(
+  data: KnowledgeData,
+  workspaceId: ID
+): KnowledgeData {
   const topicIds = new Set(
     Object.values(data.topics)
       .filter((t) => t.workspaceId === workspaceId)
       .map((t) => t.id)
   )
   const filter = <T>(rec: Record<ID, T>, keep: (v: T) => boolean) =>
-    Object.fromEntries(Object.entries(rec).filter(([, v]) => keep(v))) as Record<ID, T>
+    Object.fromEntries(
+      Object.entries(rec).filter(([, v]) => keep(v))
+    ) as Record<ID, T>
 
   return {
     workspaces: filter(data.workspaces, (w) => w.id !== workspaceId),
     topics: filter(data.topics, (t) => !topicIds.has(t.id)),
-    relationships: filter(data.relationships, (r) => r.workspaceId !== workspaceId),
+    relationships: filter(
+      data.relationships,
+      (r) => r.workspaceId !== workspaceId
+    ),
     notes: filter(data.notes, (n) => !topicIds.has(n.topicId)),
     tags: filter(data.tags, (t) => t.workspaceId !== workspaceId),
     attachments: filter(data.attachments, (a) => !topicIds.has(a.topicId)),
@@ -79,13 +90,17 @@ export function cloneWorkspace(
     lastOpenedAt: null,
   }
 
-  const tags = Object.values(data.tags).filter((t) => t.workspaceId === workspaceId)
+  const tags = Object.values(data.tags).filter(
+    (t) => t.workspaceId === workspaceId
+  )
   for (const tag of tags) {
     const id = mapId(tag.id, "tag")
     out.tags[id] = { ...tag, id, workspaceId: wsId }
   }
 
-  const topics = Object.values(data.topics).filter((t) => t.workspaceId === workspaceId)
+  const topics = Object.values(data.topics).filter(
+    (t) => t.workspaceId === workspaceId
+  )
   for (const t of topics) mapId(t.id, "tp")
   for (const t of topics) {
     const id = remap.get(t.id)!
@@ -131,7 +146,8 @@ export function relayoutAll(data: KnowledgeData): KnowledgeData {
   for (const wsId of Object.keys(data.workspaces)) {
     const list = Object.values(topics).filter((t) => t.workspaceId === wsId)
     const positions = layoutTree(list)
-    for (const t of list) topics[t.id] = { ...t, position: positions[t.id] ?? t.position }
+    for (const t of list)
+      topics[t.id] = { ...t, position: positions[t.id] ?? t.position }
   }
   return { ...data, topics }
 }

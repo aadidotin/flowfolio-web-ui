@@ -35,7 +35,10 @@ export interface NewWorkspaceInput {
   templateId?: string | null
 }
 
-export function makeWorkspace(input: NewWorkspaceInput, now = Date.now()): Workspace {
+export function makeWorkspace(
+  input: NewWorkspaceInput,
+  now = Date.now()
+): Workspace {
   return {
     id: newId("ws"),
     name: input.name.trim() || "Untitled workspace",
@@ -51,7 +54,14 @@ export function makeWorkspace(input: NewWorkspaceInput, now = Date.now()): Works
   }
 }
 
-const TAG_COLORS: ColorToken[] = ["blue", "violet", "emerald", "amber", "rose", "cyan"]
+const TAG_COLORS: ColorToken[] = [
+  "blue",
+  "violet",
+  "emerald",
+  "amber",
+  "rose",
+  "cyan",
+]
 
 /**
  * Turns a declarative template into concrete records scoped to a workspace.
@@ -104,7 +114,13 @@ export function instantiateTemplate(
     idByTitle.set(node.title, topic.id)
 
     for (const n of node.notes ?? []) {
-      const note: Note = { id: newId("nt"), topicId: topic.id, ...n, createdAt: ts, updatedAt: ts }
+      const note: Note = {
+        id: newId("nt"),
+        topicId: topic.id,
+        ...n,
+        createdAt: ts,
+        updatedAt: ts,
+      }
       out.notes[note.id] = note
     }
     for (const l of node.links ?? []) {
@@ -123,7 +139,8 @@ export function instantiateTemplate(
   template.roots.forEach((root, i) => visit(root, null, i))
 
   const positions = layoutTree(Object.values(out.topics))
-  for (const id of Object.keys(positions)) out.topics[id].position = positions[id]
+  for (const id of Object.keys(positions))
+    out.topics[id].position = positions[id]
 
   for (const rel of template.relations) {
     const sourceId = idByTitle.get(rel.from)

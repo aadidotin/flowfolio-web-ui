@@ -16,13 +16,7 @@ export type ID = string
 export type Timestamp = number
 
 export type ColorToken =
-  | "slate"
-  | "blue"
-  | "violet"
-  | "emerald"
-  | "amber"
-  | "rose"
-  | "cyan"
+  "slate" | "blue" | "violet" | "emerald" | "amber" | "rose" | "cyan"
 
 export interface Workspace {
   id: ID

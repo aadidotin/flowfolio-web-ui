@@ -11,7 +11,12 @@ export function createSeedData(now = Date.now()): KnowledgeData {
 
   const add = (
     input: Parameters<typeof buildWorkspace>[0],
-    opts: { age: number; opened?: number; starred?: boolean; archived?: boolean }
+    opts: {
+      age: number
+      opened?: number
+      starred?: boolean
+      archived?: boolean
+    }
   ) => {
     const { workspace, data: wsData } = buildWorkspace(input, now - opts.age)
     workspace.starred = !!opts.starred

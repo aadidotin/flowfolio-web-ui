@@ -30,6 +30,8 @@ interface UIState {
   /** Last canvas viewport per workspace, restored when returning. */
   viewports: Record<ID, SavedViewport>
   showMinimap: boolean
+  /** Show independent relationships on the canvas (hide to declutter). */
+  showRelationships: boolean
 
   toggleSidebar: () => void
   setMobileSidebarOpen: (open: boolean) => void
@@ -42,6 +44,7 @@ interface UIState {
   dismissOnboarding: () => void
   saveViewport: (workspaceId: ID, viewport: SavedViewport) => void
   toggleMinimap: () => void
+  toggleRelationships: () => void
 }
 
 /** Ephemeral + preference UI state, kept separate from workspace content. */
@@ -57,6 +60,7 @@ export const useUIStore = create<UIState>()(
       onboardingDismissed: false,
       viewports: {},
       showMinimap: true,
+      showRelationships: true,
 
       toggleSidebar: () =>
         set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
@@ -81,6 +85,8 @@ export const useUIStore = create<UIState>()(
           viewports: { ...s.viewports, [workspaceId]: viewport },
         })),
       toggleMinimap: () => set((s) => ({ showMinimap: !s.showMinimap })),
+      toggleRelationships: () =>
+        set((s) => ({ showRelationships: !s.showRelationships })),
     }),
     {
       name: "lattice:ui",
@@ -91,6 +97,7 @@ export const useUIStore = create<UIState>()(
         onboardingDismissed: s.onboardingDismissed,
         viewports: s.viewports,
         showMinimap: s.showMinimap,
+        showRelationships: s.showRelationships,
       }),
     }
   )

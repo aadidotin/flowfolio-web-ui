@@ -1,5 +1,5 @@
-import { CornerDownRightIcon, FileTextIcon, UnlinkIcon } from "lucide-react"
-import { useMemo } from "react"
+import { CornerDownRightIcon, FileTextIcon } from "lucide-react"
+import { useMemo, type ReactNode } from "react"
 
 import { filterItems } from "@/components/app/command-palette"
 import {
@@ -11,77 +11,60 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command"
-import { descendantIds } from "@/domain/topic-ops"
 import type { ID } from "@/domain/types"
-import { useCanvasStore } from "@/store/canvas-store"
 import { useKnowledgeStore } from "@/store/knowledge-store"
-import type { TopicCommands } from "./use-topic-commands"
 
-/** Searchable picker for a topic's new parent ("Move to…"). */
-export function MoveTopicDialog({
+/** Searchable list of a workspace's topics, showing each topic's path. */
+export function TopicPickerDialog({
+  open,
+  onClose,
   workspaceId,
-  commands,
+  title,
+  placeholder,
+  exclude,
+  onPick,
+  before,
 }: {
+  open: boolean
+  onClose: () => void
   workspaceId: ID
-  commands: TopicCommands
+  title: string
+  placeholder: string
+  exclude: Set<ID>
+  onPick: (id: ID) => void
+  /** Extra items rendered above the topic list. */
+  before?: ReactNode
 }) {
-  const movingId = useCanvasStore((s) => s.movingTopicId)
-  const setMoving = useCanvasStore((s) => s.setMovingTopic)
   const topics = useKnowledgeStore((s) => s.topics)
 
-  const { moving, options } = useMemo(() => {
-    if (!movingId) return { moving: undefined, options: [] }
-    const data = useKnowledgeStore.getState()
-    const excluded = new Set([movingId, ...descendantIds(data, movingId)])
-    const moving = topics[movingId]
+  const options = useMemo(() => {
+    if (!open) return []
     const pathOf = (id: ID): string => {
       const parts: string[] = []
       for (let p = topics[id]?.parentId; p; p = topics[p]?.parentId ?? null)
         parts.unshift(topics[p]?.title || "Untitled")
       return parts.join(" › ")
     }
-    const options = Object.values(topics)
-      .filter(
-        (t) =>
-          t.workspaceId === workspaceId &&
-          !excluded.has(t.id) &&
-          t.id !== moving?.parentId
-      )
+    return Object.values(topics)
+      .filter((t) => t.workspaceId === workspaceId && !exclude.has(t.id))
       .map((t) => ({ topic: t, path: pathOf(t.id) }))
       .sort((a, b) =>
         (a.path + a.topic.title).localeCompare(b.path + b.topic.title)
       )
-    return { moving, options }
-  }, [movingId, topics, workspaceId])
-
-  const close = () => setMoving(null)
+  }, [open, topics, workspaceId, exclude])
 
   return (
     <CommandDialog
-      open={!!movingId}
-      onOpenChange={(o) => !o && close()}
-      title="Move topic"
-      description="Choose a new parent topic"
+      open={open}
+      onOpenChange={(o) => !o && onClose()}
+      title={title}
+      description={placeholder}
     >
       <Command filter={filterItems}>
-        <CommandInput
-          placeholder={`Move “${moving?.title || "Untitled"}” under…`}
-        />
+        <CommandInput placeholder={placeholder} />
         <CommandList className="max-h-[min(50vh,360px)]">
           <CommandEmpty>No matching topics.</CommandEmpty>
-          {moving?.parentId && (
-            <CommandGroup>
-              <CommandItem
-                value="__detach no parent independent"
-                onSelect={() => {
-                  close()
-                  commands.moveTo(moving.id, null)
-                }}
-              >
-                <UnlinkIcon /> No parent (independent topic)
-              </CommandItem>
-            </CommandGroup>
-          )}
+          {before}
           <CommandGroup heading="Topics">
             {options.map(({ topic, path }) => (
               <CommandItem
@@ -89,8 +72,8 @@ export function MoveTopicDialog({
                 value={`${topic.id} ${topic.title}`}
                 keywords={[topic.title, path]}
                 onSelect={() => {
-                  close()
-                  if (moving) commands.moveTo(moving.id, topic.id)
+                  onClose()
+                  onPick(topic.id)
                 }}
               >
                 {topic.icon ? (

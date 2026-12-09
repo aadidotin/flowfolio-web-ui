@@ -2,7 +2,10 @@ import { useReactFlow } from "@xyflow/react"
 import { useEffect } from "react"
 
 import { useCanvasStore } from "@/store/canvas-store"
-import type { TopicCommands } from "./use-topic-commands"
+import {
+  relationshipIdFromEdge,
+  type TopicCommands,
+} from "./use-topic-commands"
 
 function isEditableTarget(target: EventTarget | null) {
   return (
@@ -67,7 +70,23 @@ export function useCanvasShortcuts(
         return run(() => void rf.zoomIn({ duration: 150 }))
       if (key === "-" || key === "_")
         return run(() => void rf.zoomOut({ duration: 150 }))
-      if (key === "Escape") return run(canvas.clearSelection)
+      if (key === "Escape") {
+        if (canvas.connectingFromId) return run(canvas.stopConnecting)
+        if (canvas.editingRelationshipId)
+          return run(() => canvas.setEditingRelationship(null))
+        return run(canvas.clearSelection)
+      }
+      // Selected connections (and no topics): Delete removes them.
+      if (
+        (key === "Delete" || key === "Backspace") &&
+        !selected.length &&
+        canvas.selectedEdgeIds.length
+      ) {
+        const ids = canvas.selectedEdgeIds
+          .map(relationshipIdFromEdge)
+          .filter((x): x is string => !!x)
+        return run(() => commands.removeRelationships(ids))
+      }
       if (key === "n" || key === "N")
         return run(() => commands.createIndependent())
 
@@ -86,6 +105,9 @@ export function useCanvasShortcuts(
         case "e":
         case "E":
           return run(() => canvas.openDetailsEditor(active))
+        case "c":
+        case "C":
+          return run(() => commands.startConnect(active))
         case "m":
         case "M":
           return run(() => canvas.setMovingTopic(active))

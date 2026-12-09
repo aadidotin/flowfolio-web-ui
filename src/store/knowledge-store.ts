@@ -9,6 +9,7 @@ import {
   removeWorkspace,
 } from "@/domain/operations"
 import { createSeedData } from "@/domain/seed"
+import * as rel from "@/domain/relationship-ops"
 import * as ops from "@/domain/topic-ops"
 import type { ID, KnowledgeData, Point, Workspace } from "@/domain/types"
 
@@ -45,6 +46,16 @@ interface KnowledgeActions {
   ) => void
   shiftTopicOrder: (id: ID, delta: -1 | 1) => void
   tidyLayout: (workspaceId: ID) => void
+
+  addRelationship: (
+    input: rel.AddRelationshipInput
+  ) => rel.AddRelationshipResult
+  updateRelationships: (ids: ID[], patch: rel.RelationshipPatch) => void
+  reverseRelationship: (id: ID) => void
+  deleteRelationships: (ids: ID[]) => {
+    removed: ops.RemovedRecords
+    count: number
+  }
 }
 
 export type KnowledgeState = KnowledgeData & KnowledgeActions
@@ -208,6 +219,21 @@ export const useKnowledgeStore = create<KnowledgeState>()(
         set((s) => ops.shiftOrder(pickData(s), id, delta)),
       tidyLayout: (workspaceId) =>
         set((s) => ops.tidyLayout(pickData(s), workspaceId)),
+
+      addRelationship: (input) => {
+        const result = rel.addRelationship(pickData(get()), input)
+        if (result.ok) set(result.data)
+        return result
+      },
+      updateRelationships: (ids, patch) =>
+        set((s) => rel.updateRelationships(pickData(s), ids, patch)),
+      reverseRelationship: (id) =>
+        set((s) => rel.reverseRelationship(pickData(s), id)),
+      deleteRelationships: (ids) => {
+        const result = rel.deleteRelationships(pickData(get()), ids)
+        set(result.data)
+        return { removed: result.removed, count: result.count }
+      },
     }),
     {
       name: "lattice:knowledge",

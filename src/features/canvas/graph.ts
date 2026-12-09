@@ -59,6 +59,8 @@ export interface GraphInput {
   relationships: Relationship[]
   tags: Record<ID, Tag>
   noteCounts: Record<ID, number>
+  /** When false, independent relationships are omitted (declutter). */
+  showRelationships?: boolean
 }
 
 export function buildGraph({
@@ -66,6 +68,7 @@ export function buildGraph({
   relationships,
   tags,
   noteCounts,
+  showRelationships = true,
 }: GraphInput) {
   const byId = new Map(topics.map((t) => [t.id, t]))
   const children = new Map<ID | null, Topic[]>()
@@ -136,7 +139,7 @@ export function buildGraph({
 
   const relationshipEdges: RelationshipFlowEdge[] = []
   const seen = new Set<string>()
-  for (const r of relationships) {
+  for (const r of showRelationships ? relationships : []) {
     const source = visibleAnchor.get(r.sourceId)
     const target = visibleAnchor.get(r.targetId)
     if (!source || !target || source === target) continue
