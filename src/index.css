@@ -391,3 +391,23 @@
   height: 0;
   pointer-events: none;
 }
+
+/* Brief pulse on a topic reached via search. */
+@keyframes topic-flash {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 0%, transparent);
+  }
+  30%,
+  70% {
+    box-shadow: 0 0 0 6px color-mix(in oklab, var(--primary) 35%, transparent);
+  }
+}
+.topic-flash {
+  animation: topic-flash 0.7s ease-in-out 2;
+}
+@media (prefers-reduced-motion: reduce) {
+  .topic-flash {
+    animation: none;
+  }
+}

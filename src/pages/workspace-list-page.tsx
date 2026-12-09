@@ -1,4 +1,10 @@
-import { ArchiveIcon, LayoutGridIcon, PlusIcon, SearchIcon, StarIcon } from "lucide-react"
+import {
+  ArchiveIcon,
+  LayoutGridIcon,
+  PlusIcon,
+  SearchIcon,
+  StarIcon,
+} from "lucide-react"
 import { useMemo, useState } from "react"
 
 import { Page } from "@/components/app/app-shell"
@@ -14,7 +20,12 @@ type Sort = "updated" | "name" | "created"
 
 const COPY: Record<
   Filter,
-  { title: string; empty: string; emptyText: string; icon: typeof LayoutGridIcon }
+  {
+    title: string
+    empty: string
+    emptyText: string
+    icon: typeof LayoutGridIcon
+  }
 > = {
   active: {
     title: "My Workspaces",
@@ -31,7 +42,8 @@ const COPY: Record<
   archived: {
     title: "Archived",
     empty: "No archived workspaces",
-    emptyText: "Archived workspaces are hidden from the dashboard but kept safe here.",
+    emptyText:
+      "Archived workspaces are hidden from the dashboard but kept safe here.",
     icon: ArchiveIcon,
   },
 }
@@ -47,7 +59,9 @@ export function WorkspaceListPage({ filter }: { filter: Filter }) {
     const q = query.trim().toLowerCase()
     const source = lists[filter]
     const filtered = q
-      ? source.filter((w) => `${w.name} ${w.description}`.toLowerCase().includes(q))
+      ? source.filter((w) =>
+          `${w.name} ${w.description}`.toLowerCase().includes(q)
+        )
       : source
     return [...filtered].sort((a, b) =>
       sort === "name"

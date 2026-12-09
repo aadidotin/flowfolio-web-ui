@@ -82,6 +82,7 @@ export function OutlineView({
   const selected = useCanvasStore((s) => s.selectedTopicIds)
   const activeId = useCanvasStore((s) => s.activeTopicId)
   const editing = useCanvasStore((s) => s.editing)
+  const flashId = useCanvasStore((s) => s.flashTopicId)
   const [query, setQuery] = useState("")
   const [drag, setDrag] = useState<ID | null>(null)
   const [drop, setDrop] = useState<DropZone | null>(null)
@@ -499,6 +500,7 @@ export function OutlineView({
             focusable={activeId ? activeId === row.topic.id : row === rows[0]}
             editing={editing?.topicId === row.topic.id ? editing : null}
             dragging={drag === row.topic.id}
+            flashing={flashId === row.topic.id}
             dropZone={drop?.id === row.topic.id ? drop.zone : null}
             menuOpen={menuFor === row.topic.id}
             onMenuOpenChange={(o) => setMenuFor(o ? row.topic.id : null)}
@@ -573,6 +575,7 @@ function OutlineRow({
   focusable,
   editing,
   dragging,
+  flashing,
   dropZone,
   menuOpen,
   onMenuOpenChange,
@@ -597,6 +600,7 @@ function OutlineRow({
   focusable: boolean
   editing: { topicId: ID; isNew: boolean } | null
   dragging: boolean
+  flashing: boolean
   dropZone: DropZone["zone"] | null
   menuOpen: boolean
   onMenuOpenChange: (open: boolean) => void
@@ -647,6 +651,7 @@ function OutlineRow({
         selected && "bg-primary/8 hover:bg-primary/12",
         active && "bg-primary/10",
         dragging && "opacity-40",
+        flashing && "topic-flash",
         dropZone === "inside" && "bg-primary/15 ring-2 ring-primary/40"
       )}
       style={{ paddingLeft: pad }}

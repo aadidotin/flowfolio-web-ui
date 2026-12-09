@@ -69,6 +69,8 @@ export function useCanvasShortcuts(
       if (e.altKey) return
 
       if (e.shiftKey && e.code === "Digit1") return run(onFitView)
+      if (e.shiftKey && e.code === "Digit2" && selected.length)
+        return run(() => commands.zoomToSelection(selected))
       if (key === "=" || key === "+")
         return run(() => void rf.zoomIn({ duration: 150 }))
       if (key === "-" || key === "_")

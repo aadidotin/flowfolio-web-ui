@@ -27,7 +27,11 @@ export function WorkspaceCard({ workspace }: { workspace: Workspace }) {
       </div>
       <div className="pointer-events-none flex flex-1 flex-col gap-1.5 p-4">
         <div className="flex items-start gap-2.5">
-          <WorkspaceIcon icon={workspace.icon} color={workspace.color} size="md" />
+          <WorkspaceIcon
+            icon={workspace.icon}
+            color={workspace.color}
+            size="md"
+          />
           <div className="min-w-0 flex-1">
             <h3 className="truncate text-sm font-medium">{workspace.name}</h3>
             <p className="line-clamp-2 min-h-8 text-xs leading-4 text-muted-foreground">
@@ -48,7 +52,9 @@ export function WorkspaceCard({ workspace }: { workspace: Workspace }) {
           <Button
             variant="secondary"
             size="icon-sm"
-            aria-label={workspace.starred ? "Unstar workspace" : "Star workspace"}
+            aria-label={
+              workspace.starred ? "Unstar workspace" : "Star workspace"
+            }
             aria-pressed={workspace.starred}
             className={
               workspace.starred
@@ -58,7 +64,9 @@ export function WorkspaceCard({ workspace }: { workspace: Workspace }) {
             onClick={() => toggleStar(workspace.id)}
           >
             <StarIcon
-              className={workspace.starred ? "fill-amber-400 text-amber-400" : undefined}
+              className={
+                workspace.starred ? "fill-amber-400 text-amber-400" : undefined
+              }
             />
           </Button>
         )}

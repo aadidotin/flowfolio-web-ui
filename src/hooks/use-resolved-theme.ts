@@ -5,9 +5,13 @@ export function useResolvedTheme(): "light" | "dark" {
   return useSyncExternalStore(
     (onChange) => {
       const observer = new MutationObserver(onChange)
-      observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] })
+      observer.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["class"],
+      })
       return () => observer.disconnect()
     },
-    () => (document.documentElement.classList.contains("dark") ? "dark" : "light")
+    () =>
+      document.documentElement.classList.contains("dark") ? "dark" : "light"
   )
 }

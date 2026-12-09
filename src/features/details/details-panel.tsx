@@ -130,13 +130,16 @@ function PanelBody({
               <Button
                 size="icon-sm"
                 variant="ghost"
-                aria-label="Show on map"
-                onClick={() => commands.focusTopic(topic.id)}
+                aria-label="Center on map"
+                onClick={() => {
+                  commands.focusTopic(topic.id)
+                  requestAnimationFrame(() => commands.centerOn(topic.id))
+                }}
               >
                 <CrosshairIcon />
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Show on map</TooltipContent>
+            <TooltipContent>Center on map</TooltipContent>
           </Tooltip>
           <Tooltip>
             <TooltipTrigger asChild>

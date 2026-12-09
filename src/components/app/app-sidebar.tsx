@@ -31,17 +31,26 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Kbd } from "@/components/ui/kbd"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import type { Workspace } from "@/domain/types"
 import { useIsMobile } from "@/hooks/use-media-query"
 import { useKnowledgeStore } from "@/store/knowledge-store"
+import { clearHistory } from "@/store/history"
 import { useWorkspaceList } from "@/store/selectors"
 import { useUIStore } from "@/store/ui-store"
 import { ThemeToggle } from "./theme-toggle"
 import { WorkspaceActionsMenu } from "./workspace-actions-menu"
 import { WorkspaceIcon } from "./workspace-icon"
 
-export const MOCK_USER = { name: "Demo User", email: "demo@lattice.app", initials: "DU" }
+export const MOCK_USER = {
+  name: "Demo User",
+  email: "demo@lattice.app",
+  initials: "DU",
+}
 
 const NAV: { to: string; label: string; icon: LucideIcon; end?: boolean }[] = [
   { to: "/", label: "Dashboard", icon: LayoutDashboardIcon, end: true },
@@ -52,7 +61,8 @@ const NAV: { to: string; label: string; icon: LucideIcon; end?: boolean }[] = [
 ]
 
 export const isMac =
-  typeof navigator !== "undefined" && /mac|iphone|ipad/i.test(navigator.userAgent)
+  typeof navigator !== "undefined" &&
+  /mac|iphone|ipad/i.test(navigator.userAgent)
 export const MOD_KEY = isMac ? "⌘" : "Ctrl"
 
 function SidebarTooltip({
@@ -94,7 +104,7 @@ export function AppSidebar() {
     <>
       {isMobile && mobileOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/30 backdrop-blur-[1px] animate-in fade-in-0"
+          className="fixed inset-0 z-40 animate-in bg-black/30 backdrop-blur-[1px] fade-in-0"
           onClick={() => setMobileOpen(false)}
           aria-hidden
         />
@@ -110,13 +120,24 @@ export function AppSidebar() {
         )}
       >
         {/* Brand */}
-        <div className={cn("flex h-12 items-center gap-2 px-3", collapsed && "justify-center px-0")}>
+        <div
+          className={cn(
+            "flex h-12 items-center gap-2 px-3",
+            collapsed && "justify-center px-0"
+          )}
+        >
           {!collapsed && (
-            <NavLink to="/" onClick={closeOnMobile} className="flex min-w-0 flex-1 items-center gap-2">
+            <NavLink
+              to="/"
+              onClick={closeOnMobile}
+              className="flex min-w-0 flex-1 items-center gap-2"
+            >
               <span className="flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground">
                 <WaypointsIcon className="size-3.5" />
               </span>
-              <span className="truncate text-sm font-semibold tracking-tight">Lattice</span>
+              <span className="truncate text-sm font-semibold tracking-tight">
+                Lattice
+              </span>
             </NavLink>
           )}
           <SidebarTooltip label="Expand sidebar" enabled={collapsed}>
@@ -125,7 +146,9 @@ export function AppSidebar() {
               size="icon-sm"
               className="text-muted-foreground"
               aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              onClick={() => (isMobile ? setMobileOpen(false) : toggleSidebar())}
+              onClick={() =>
+                isMobile ? setMobileOpen(false) : toggleSidebar()
+              }
             >
               <PanelLeftIcon />
             </Button>
@@ -133,7 +156,12 @@ export function AppSidebar() {
         </div>
 
         {/* Primary actions */}
-        <div className={cn("flex flex-col gap-1 px-2 pb-2", collapsed && "items-center")}>
+        <div
+          className={cn(
+            "flex flex-col gap-1 px-2 pb-2",
+            collapsed && "items-center"
+          )}
+        >
           <SidebarTooltip label="New workspace" enabled={collapsed}>
             <Button
               size={collapsed ? "icon-sm" : "sm"}
@@ -154,7 +182,10 @@ export function AppSidebar() {
                 closeOnMobile()
                 setCommandOpen(true)
               }}
-              className={cn(itemClass, collapsed ? "size-8 justify-center px-0" : "w-full")}
+              className={cn(
+                itemClass,
+                collapsed ? "size-8 justify-center px-0" : "w-full"
+              )}
               aria-label="Search"
             >
               <SearchIcon className="size-4 shrink-0" />
@@ -168,10 +199,20 @@ export function AppSidebar() {
           </SidebarTooltip>
         </div>
 
-        <nav className={cn("flex flex-col gap-0.5 px-2", collapsed && "items-center")}>
+        <nav
+          className={cn(
+            "flex flex-col gap-0.5 px-2",
+            collapsed && "items-center"
+          )}
+        >
           {NAV.map(({ to, label, icon: Icon, end }) => (
             <SidebarTooltip key={to} label={label} enabled={collapsed}>
-              <SidebarLink to={to} end={end} collapsed={collapsed} onClick={closeOnMobile}>
+              <SidebarLink
+                to={to}
+                end={end}
+                collapsed={collapsed}
+                onClick={closeOnMobile}
+              >
                 <Icon className="size-4 shrink-0" />
                 {!collapsed && <span className="truncate">{label}</span>}
               </SidebarLink>
@@ -200,9 +241,18 @@ export function AppSidebar() {
         </div>
 
         {/* Footer */}
-        <div className={cn("flex flex-col gap-0.5 border-t p-2", collapsed && "items-center")}>
+        <div
+          className={cn(
+            "flex flex-col gap-0.5 border-t p-2",
+            collapsed && "items-center"
+          )}
+        >
           <SidebarTooltip label="Settings" enabled={collapsed}>
-            <SidebarLink to="/settings" collapsed={collapsed} onClick={closeOnMobile}>
+            <SidebarLink
+              to="/settings"
+              collapsed={collapsed}
+              onClick={closeOnMobile}
+            >
               <SettingsIcon className="size-4 shrink-0" />
               {!collapsed && "Settings"}
             </SidebarLink>
@@ -276,7 +326,11 @@ function WorkspaceSection({
         <ul className="flex flex-col gap-0.5">
           {items.map((w) => (
             <li key={w.id} className="group/ws relative">
-              <SidebarLink to={`/w/${w.id}`} onClick={onNavigate} className="pr-8">
+              <SidebarLink
+                to={`/w/${w.id}`}
+                onClick={onNavigate}
+                className="pr-8"
+              >
                 <WorkspaceIcon icon={w.icon} color={w.color} size="xs" />
                 <span className="truncate">{w.name}</span>
               </SidebarLink>
@@ -306,7 +360,11 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
-          className={cn(itemClass, "h-10", collapsed ? "size-10 justify-center px-0" : "w-full")}
+          className={cn(
+            itemClass,
+            "h-10",
+            collapsed ? "size-10 justify-center px-0" : "w-full"
+          )}
           aria-label="Account menu"
         >
           <Avatar className="size-6">
@@ -320,16 +378,24 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
                 <span className="block truncate text-sm font-medium text-sidebar-foreground">
                   {MOCK_USER.name}
                 </span>
-                <span className="block truncate text-[11px] text-muted-foreground">Free plan</span>
+                <span className="block truncate text-[11px] text-muted-foreground">
+                  Free plan
+                </span>
               </span>
               <ChevronsUpDownIcon className="size-3.5 text-muted-foreground" />
             </>
           )}
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent side={collapsed ? "right" : "top"} align="start" className="w-56">
+      <DropdownMenuContent
+        side={collapsed ? "right" : "top"}
+        align="start"
+        className="w-56"
+      >
         <DropdownMenuLabel className="font-normal">
-          <div className="text-sm font-medium text-foreground">{MOCK_USER.name}</div>
+          <div className="text-sm font-medium text-foreground">
+            {MOCK_USER.name}
+          </div>
           <div className="text-xs text-muted-foreground">{MOCK_USER.email}</div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
@@ -343,11 +409,13 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
           onSelect={() =>
             requestConfirm({
               title: "Reset demo data?",
-              description: "All workspaces will be replaced with the original sample content.",
+              description:
+                "All workspaces will be replaced with the original sample content.",
               confirmLabel: "Reset",
               destructive: true,
               onConfirm: () => {
                 useKnowledgeStore.getState().resetDemoData()
+                clearHistory()
                 navigate("/")
                 toast.success("Demo data restored")
               },

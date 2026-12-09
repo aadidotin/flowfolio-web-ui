@@ -15,7 +15,11 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 import { COLORS, COLOR_TOKENS } from "@/domain/colors"
 import { WORKSPACE_EMOJIS } from "@/domain/icons"
 import { getTemplate, TEMPLATES } from "@/domain/templates"
@@ -23,7 +27,6 @@ import type { ColorToken } from "@/domain/types"
 import { useKnowledgeStore } from "@/store/knowledge-store"
 import { useUIStore } from "@/store/ui-store"
 import { WorkspaceIcon } from "./workspace-icon"
-
 
 export function IconColorPicker({
   icon,
@@ -49,7 +52,9 @@ export function IconColorPicker({
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 gap-3">
         <div>
-          <p className="mb-1.5 text-xs font-medium text-muted-foreground">Icon</p>
+          <p className="mb-1.5 text-xs font-medium text-muted-foreground">
+            Icon
+          </p>
           <div className="grid grid-cols-10 gap-0.5">
             {WORKSPACE_EMOJIS.map((e) => (
               <button
@@ -67,7 +72,9 @@ export function IconColorPicker({
           </div>
         </div>
         <div>
-          <p className="mb-1.5 text-xs font-medium text-muted-foreground">Color</p>
+          <p className="mb-1.5 text-xs font-medium text-muted-foreground">
+            Color
+          </p>
           <div className="flex gap-1.5">
             {COLOR_TOKENS.map((c) => (
               <button
@@ -96,7 +103,9 @@ export function CreateWorkspaceDialog() {
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
       <DialogContent className="sm:max-w-xl">
         {/* Remount the form for each opening so it starts fresh. */}
-        {open && <CreateWorkspaceForm initialTemplateId={templateId} onDone={close} />}
+        {open && (
+          <CreateWorkspaceForm initialTemplateId={templateId} onDone={close} />
+        )}
       </DialogContent>
     </Dialog>
   )
@@ -113,7 +122,9 @@ function CreateWorkspaceForm({
   const createWorkspace = useKnowledgeStore((s) => s.createWorkspace)
   const initial = getTemplate(initialTemplateId)
 
-  const [templateId, setTemplateId] = useState<string | null>(initial?.id ?? null)
+  const [templateId, setTemplateId] = useState<string | null>(
+    initial?.id ?? null
+  )
   const [name, setName] = useState("")
   const [description, setDescription] = useState("")
   const [icon, setIcon] = useState(initial?.icon ?? "🗂️")
@@ -150,7 +161,8 @@ function CreateWorkspaceForm({
       <DialogHeader>
         <DialogTitle>Create workspace</DialogTitle>
         <DialogDescription>
-          A workspace is an independent collection of topics, notes and connections.
+          A workspace is an independent collection of topics, notes and
+          connections.
         </DialogDescription>
       </DialogHeader>
 
@@ -254,10 +266,14 @@ function TemplateOption({
         selected && "border-primary/60 bg-primary/5 hover:bg-primary/5"
       )}
     >
-      <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center">{icon}</span>
+      <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center">
+        {icon}
+      </span>
       <span className="min-w-0">
         <span className="block truncate text-sm font-medium">{title}</span>
-        <span className="line-clamp-2 text-xs text-muted-foreground">{description}</span>
+        <span className="line-clamp-2 text-xs text-muted-foreground">
+          {description}
+        </span>
       </span>
     </button>
   )

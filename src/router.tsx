@@ -13,9 +13,18 @@ export const router = createBrowserRouter([
     element: <AppShell />,
     children: [
       { index: true, element: <DashboardPage /> },
-      { path: "workspaces", element: <WorkspaceListPage key="active" filter="active" /> },
-      { path: "starred", element: <WorkspaceListPage key="starred" filter="starred" /> },
-      { path: "archived", element: <WorkspaceListPage key="archived" filter="archived" /> },
+      {
+        path: "workspaces",
+        element: <WorkspaceListPage key="active" filter="active" />,
+      },
+      {
+        path: "starred",
+        element: <WorkspaceListPage key="starred" filter="starred" />,
+      },
+      {
+        path: "archived",
+        element: <WorkspaceListPage key="archived" filter="archived" />,
+      },
       { path: "templates", element: <TemplatesPage /> },
       { path: "settings", element: <SettingsPage /> },
       { path: "w/:workspaceId", element: <WorkspacePage /> },

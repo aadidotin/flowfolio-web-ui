@@ -12,6 +12,8 @@ import { AppSidebar } from "./app-sidebar"
 import { CommandPalette } from "./command-palette"
 import { ConfirmDialogHost } from "./confirm-dialog-host"
 import { CreateWorkspaceDialog } from "./create-workspace-dialog"
+import { GlobalShortcuts } from "./global-shortcuts"
+import { ShortcutsDialog } from "./shortcuts-dialog"
 
 export function AppShell() {
   return (
@@ -25,6 +27,8 @@ export function AppShell() {
       <CommandPalette />
       <CreateWorkspaceDialog />
       <ConfirmDialogHost />
+      <ShortcutsDialog />
+      <GlobalShortcuts />
       <Toaster position="bottom-right" />
     </TooltipProvider>
   )
@@ -69,7 +73,9 @@ export function Page({
       </header>
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-6xl px-4 py-6 md:px-8 md:py-8">
-          {description && <p className="mb-6 text-sm text-muted-foreground">{description}</p>}
+          {description && (
+            <p className="mb-6 text-sm text-muted-foreground">{description}</p>
+          )}
           {children}
         </div>
       </div>

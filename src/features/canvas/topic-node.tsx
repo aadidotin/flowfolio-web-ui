@@ -71,6 +71,7 @@ export const TopicNode = memo(function TopicNode({
   const someoneHovered = useCanvasStore((s) => s.hoveredTopicId !== null)
   const dragInProgress = useCanvasStore((s) => s.dropTargetId !== null)
   // Connecting: either dragging from a link handle, or click-to-connect mode.
+  const flashing = useCanvasStore((s) => s.flashTopicId === id)
   const connectingFromHere = useCanvasStore((s) => s.connectingFromId === id)
   const clickConnectMode = useCanvasStore((s) => s.connectingFromId !== null)
   const dragConnecting = useConnection((c) => c.inProgress)
@@ -132,7 +133,8 @@ export const TopicNode = memo(function TopicNode({
           isConnectTarget &&
             "cursor-crosshair hover:border-primary hover:ring-4 hover:ring-primary/25",
           connectingFromHere &&
-            "border-dashed border-primary ring-4 ring-primary/20"
+            "border-dashed border-primary ring-4 ring-primary/20",
+          flashing && "topic-flash"
         )}
         style={{
           width: LAYOUT.cardWidth,

@@ -116,6 +116,32 @@ export function useTopicCommands(workspaceId: ID) {
         requestAnimationFrame(() => reveal(id))
       },
 
+      /** Centers the map on a topic (remembering where we were). */
+      centerOn(id: ID) {
+        const t = data().topics[id]
+        if (!t || !document.querySelector(".workspace-canvas")) return
+        canvas().setPreviousViewport(rf.getViewport())
+        void rf.setCenter(
+          t.position.x + LAYOUT.cardWidth / 2,
+          t.position.y + 32,
+          {
+            zoom: Math.max(rf.getZoom(), 0.9),
+            duration: 350,
+          }
+        )
+      },
+
+      zoomToSelection(ids: ID[]) {
+        if (!document.querySelector(".workspace-canvas")) return
+        canvas().setPreviousViewport(rf.getViewport())
+        void rf.fitView({
+          nodes: ids.map((id) => ({ id })),
+          padding: 0.3,
+          maxZoom: 1.25,
+          duration: 350,
+        })
+      },
+
       openDetails(id: ID, tab?: DetailsTab) {
         canvas().setSelection([id])
         canvas().setActiveTopic(id)

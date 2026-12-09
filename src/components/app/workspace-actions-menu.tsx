@@ -44,7 +44,10 @@ export function useWorkspaceActions(workspace: Workspace) {
     archive: () => {
       store().setArchived(workspace.id, true)
       toast(`Archived “${workspace.name}”`, {
-        action: { label: "Undo", onClick: () => store().setArchived(workspace.id, false) },
+        action: {
+          label: "Undo",
+          onClick: () => store().setArchived(workspace.id, false),
+        },
       })
     },
     restore: () => {
@@ -134,7 +137,10 @@ export function WorkspaceActionsMenu({
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onSelect={() => actions.remove(onDeleted)}>
+        <DropdownMenuItem
+          variant="destructive"
+          onSelect={() => actions.remove(onDeleted)}
+        >
           <Trash2Icon /> Delete
         </DropdownMenuItem>
       </DropdownMenuContent>

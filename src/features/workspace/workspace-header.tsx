@@ -28,6 +28,8 @@ import {
 } from "@/components/ui/tooltip"
 import type { Workspace } from "@/domain/types"
 import { formatDate, timeAgo, useNow } from "@/lib/time"
+import { runRedo, runUndo } from "@/components/app/global-shortcuts"
+import { useHistory } from "@/store/history"
 import { useKnowledgeStore } from "@/store/knowledge-store"
 import { useUIStore, type ViewMode } from "@/store/ui-store"
 import { SharePopover } from "./share-popover"
@@ -125,6 +127,8 @@ export function WorkspaceHeader({
   const setCommandOpen = useUIStore((s) => s.setCommandOpen)
   const [renaming, setRenaming] = useState(false)
   const now = useNow()
+  const canUndo = useHistory((s) => s.canUndo)
+  const canRedo = useHistory((s) => s.canRedo)
 
   return (
     <header className="flex shrink-0 items-center gap-2 border-b bg-background px-3 py-2 md:px-4">
@@ -142,7 +146,7 @@ export function WorkspaceHeader({
         <div className="flex min-w-0 flex-1 flex-col">
           <nav
             aria-label="Breadcrumb"
-            className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground"
+            className="hidden min-w-0 items-center gap-1 text-xs text-muted-foreground sm:flex"
           >
             <Link
               to={workspace.archived ? "/archived" : "/workspaces"}
@@ -167,7 +171,7 @@ export function WorkspaceHeader({
                   name: name || "Untitled workspace",
                 })
               }
-              className="shrink-0 text-sm font-semibold sm:max-w-[40%]"
+              className="min-w-0 truncate text-sm font-semibold sm:max-w-[40%] sm:shrink-0"
             />
             <button
               aria-label={
@@ -221,10 +225,20 @@ export function WorkspaceHeader({
         </Tooltip>
 
         <div className="hidden items-center sm:flex">
-          <IconButton label="Undo" shortcut={`${MOD_KEY}Z`} disabled>
+          <IconButton
+            label="Undo"
+            shortcut={`${MOD_KEY}Z`}
+            disabled={!canUndo}
+            onClick={runUndo}
+          >
             <Undo2Icon />
           </IconButton>
-          <IconButton label="Redo" shortcut={`${MOD_KEY}⇧Z`} disabled>
+          <IconButton
+            label="Redo"
+            shortcut={`${MOD_KEY}⇧Z`}
+            disabled={!canRedo}
+            onClick={runRedo}
+          >
             <Redo2Icon />
           </IconButton>
         </div>

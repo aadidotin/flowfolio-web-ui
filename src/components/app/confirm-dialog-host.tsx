@@ -21,7 +21,9 @@ export function ConfirmDialogHost() {
         <AlertDialogHeader>
           <AlertDialogTitle>{confirm?.title}</AlertDialogTitle>
           {confirm?.description && (
-            <AlertDialogDescription>{confirm.description}</AlertDialogDescription>
+            <AlertDialogDescription>
+              {confirm.description}
+            </AlertDialogDescription>
           )}
         </AlertDialogHeader>
         <AlertDialogFooter>

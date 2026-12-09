@@ -10,7 +10,13 @@ const OPTIONS = [
 ] as const
 
 /** Segmented light / dark / system control. */
-export function ThemeToggle({ className, showLabels = false }: { className?: string; showLabels?: boolean }) {
+export function ThemeToggle({
+  className,
+  showLabels = false,
+}: {
+  className?: string
+  showLabels?: boolean
+}) {
   const { theme, setTheme } = useTheme()
   return (
     <div

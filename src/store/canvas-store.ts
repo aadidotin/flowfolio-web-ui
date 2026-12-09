@@ -30,6 +30,8 @@ interface CanvasState {
   editingRelationshipId: ID | null
   /** Whether the searchable "connect to…" picker is open. */
   connectPickerOpen: boolean
+  /** Topic to briefly highlight after navigating to it (search). */
+  flashTopicId: ID | null
 
   setSelection: (topicIds: ID[], edgeIds?: string[]) => void
   setActiveTopic: (id: ID | null) => void
@@ -45,6 +47,7 @@ interface CanvasState {
   stopConnecting: () => void
   setEditingRelationship: (id: ID | null) => void
   setConnectPickerOpen: (open: boolean) => void
+  flashTopic: (id: ID) => void
   reset: () => void
 }
 
@@ -64,6 +67,7 @@ const initial = {
   connectingFromId: null as ID | null,
   editingRelationshipId: null as ID | null,
   connectPickerOpen: false,
+  flashTopicId: null as ID | null,
 }
 
 export const useCanvasStore = create<CanvasState>()((set) => ({
@@ -99,5 +103,13 @@ export const useCanvasStore = create<CanvasState>()((set) => ({
   setEditingRelationship: (editingRelationshipId) =>
     set({ editingRelationshipId }),
   setConnectPickerOpen: (connectPickerOpen) => set({ connectPickerOpen }),
-  reset: () => set(initial),
+  flashTopic: (flashTopicId) => {
+    set({ flashTopicId })
+    window.setTimeout(() => {
+      if (useCanvasStore.getState().flashTopicId === flashTopicId)
+        set({ flashTopicId: null })
+    }, 1600)
+  },
+  // Keep a pending flash across the reset that happens when switching workspace.
+  reset: () => set((s) => ({ ...initial, flashTopicId: s.flashTopicId })),
 }))

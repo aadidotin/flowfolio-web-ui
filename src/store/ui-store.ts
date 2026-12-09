@@ -23,6 +23,9 @@ interface UIState {
   sidebarCollapsed: boolean
   mobileSidebarOpen: boolean
   commandOpen: boolean
+  shortcutsOpen: boolean
+  /** First-visit canvas tips dismissed. */
+  canvasTipsDismissed: boolean
   createWorkspace: { open: boolean; templateId: string | null }
   viewModes: Record<ID, ViewMode>
   confirm: ConfirmRequest | null
@@ -40,6 +43,8 @@ interface UIState {
   toggleSidebar: () => void
   setMobileSidebarOpen: (open: boolean) => void
   setCommandOpen: (open: boolean) => void
+  setShortcutsOpen: (open: boolean) => void
+  dismissCanvasTips: () => void
   openCreateWorkspace: (templateId?: string | null) => void
   closeCreateWorkspace: () => void
   setViewMode: (workspaceId: ID, mode: ViewMode) => void
@@ -63,6 +68,8 @@ export const useUIStore = create<UIState>()(
       sidebarCollapsed: false,
       mobileSidebarOpen: false,
       commandOpen: false,
+      shortcutsOpen: false,
+      canvasTipsDismissed: false,
       createWorkspace: { open: false, templateId: null },
       viewModes: {},
       confirm: null,
@@ -78,6 +85,8 @@ export const useUIStore = create<UIState>()(
         set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       setMobileSidebarOpen: (mobileSidebarOpen) => set({ mobileSidebarOpen }),
       setCommandOpen: (commandOpen) => set({ commandOpen }),
+      setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),
+      dismissCanvasTips: () => set({ canvasTipsDismissed: true }),
       openCreateWorkspace: (templateId = null) =>
         set({
           createWorkspace: { open: true, templateId },
@@ -117,6 +126,7 @@ export const useUIStore = create<UIState>()(
         detailsPanelOpen: s.detailsPanelOpen,
         detailsPanelWidth: s.detailsPanelWidth,
         detailsTab: s.detailsTab,
+        canvasTipsDismissed: s.canvasTipsDismissed,
       }),
     }
   )

@@ -87,10 +87,16 @@ export function DashboardPage() {
                 className="flex h-10 flex-1 items-center gap-2.5 rounded-lg border bg-card px-3 text-sm text-muted-foreground shadow-xs transition-colors hover:border-foreground/15 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:max-w-md"
               >
                 <SearchIcon className="size-4" />
-                <span className="flex-1 text-left">Search workspaces, topics and notes…</span>
+                <span className="flex-1 text-left">
+                  Search workspaces, topics and notes…
+                </span>
                 <Kbd>{MOD_KEY} K</Kbd>
               </button>
-              <Button size="lg" className="h-10 px-4" onClick={() => openCreate()}>
+              <Button
+                size="lg"
+                className="h-10 px-4"
+                onClick={() => openCreate()}
+              >
                 <PlusIcon /> New workspace
               </Button>
             </div>
@@ -101,7 +107,12 @@ export function DashboardPage() {
           <Section
             title="Recent workspaces"
             action={
-              <Button variant="ghost" size="sm" asChild className="text-muted-foreground">
+              <Button
+                variant="ghost"
+                size="sm"
+                asChild
+                className="text-muted-foreground"
+              >
                 <Link to="/workspaces">
                   View all <ArrowRightIcon />
                 </Link>
@@ -143,7 +154,9 @@ export function DashboardPage() {
                         className="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
                       >
                         <WorkspaceIcon icon={w.icon} color={w.color} />
-                        <span className="min-w-0 flex-1 truncate text-sm">{w.name}</span>
+                        <span className="min-w-0 flex-1 truncate text-sm">
+                          {w.name}
+                        </span>
                         <StarIcon className="size-3.5 fill-amber-400 text-amber-400" />
                       </Link>
                     </li>
@@ -166,10 +179,14 @@ export function DashboardPage() {
                         className="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
                       >
                         <span className="flex size-6 items-center justify-center rounded-md bg-muted text-xs">
-                          {topic.icon ?? <FileTextIcon className="size-3.5 text-muted-foreground" />}
+                          {topic.icon ?? (
+                            <FileTextIcon className="size-3.5 text-muted-foreground" />
+                          )}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm">{topic.title}</span>
+                          <span className="block truncate text-sm">
+                            {topic.title}
+                          </span>
                           <span className="block truncate text-xs text-muted-foreground">
                             {workspace.name}
                           </span>
@@ -188,7 +205,12 @@ export function DashboardPage() {
           <Section
             title="Start from a template"
             action={
-              <Button variant="ghost" size="sm" asChild className="text-muted-foreground">
+              <Button
+                variant="ghost"
+                size="sm"
+                asChild
+                className="text-muted-foreground"
+              >
                 <Link to="/templates">
                   All templates <ArrowRightIcon />
                 </Link>
@@ -247,7 +269,9 @@ function Onboarding({ onDismiss }: { onDismiss: () => void }) {
               <span className="block text-sm font-medium">
                 {i + 1}. {title}
               </span>
-              <span className="block text-xs text-muted-foreground">{text}</span>
+              <span className="block text-xs text-muted-foreground">
+                {text}
+              </span>
             </span>
           </li>
         ))}

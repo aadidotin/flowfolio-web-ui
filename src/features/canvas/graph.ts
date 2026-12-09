@@ -7,6 +7,8 @@
 import { MarkerType, type Edge, type Node } from "@xyflow/react"
 
 import { colorValue } from "@/domain/colors"
+import { LAYOUT } from "@/domain/layout"
+import { relationshipPath } from "./edge-geometry"
 import type {
   ColorToken,
   ID,
@@ -48,6 +50,8 @@ export interface RelationshipEdgeData extends Record<string, unknown> {
   color: ColorToken | null
   /** True when an endpoint is hidden inside a collapsed branch. */
   rerouted: boolean
+  /** Vertical nudge so this label doesn't sit on top of another one. */
+  labelOffsetY?: number
 }
 
 export type HierarchyFlowEdge = Edge<Record<string, never>, "hierarchy">
@@ -180,8 +184,50 @@ export function buildGraph({
     })
   }
 
+  spreadLabels(relationshipEdges, byId)
+
   return {
     nodes,
     edges: [...hierarchyEdges, ...relationshipEdges] as CanvasEdge[],
+  }
+}
+
+const LABEL_H = 20
+const CARD_H = 64
+
+/**
+ * Greedy de-overlap of relationship labels: estimate where each label lands
+ * (from stored positions) and push later ones down until they clear.
+ */
+function spreadLabels(edges: RelationshipFlowEdge[], byId: Map<ID, Topic>) {
+  const placed: { x: number; y: number; w: number }[] = []
+  const items = edges
+    .map((e) => {
+      const a = byId.get(e.source)
+      const b = byId.get(e.target)
+      if (!a || !b || !e.data) return null
+      const rect = (t: Topic) => ({
+        x: t.position.x,
+        y: t.position.y,
+        w: LAYOUT.cardWidth,
+        h: CARD_H,
+      })
+      const { labelX, labelY } = relationshipPath(rect(a), rect(b))
+      return { e, x: labelX, y: labelY, w: e.data.label.length * 6 + 18 }
+    })
+    .filter((x) => !!x)
+    .sort((p, q) => p.y - q.y || p.x - q.x)
+  for (const it of items) {
+    let y = it.y
+    for (let tries = 0; tries < 6; tries++) {
+      const hit = placed.find(
+        (p) =>
+          Math.abs(p.x - it.x) < (p.w + it.w) / 2 && Math.abs(p.y - y) < LABEL_H
+      )
+      if (!hit) break
+      y = hit.y + LABEL_H
+    }
+    placed.push({ x: it.x, y, w: it.w })
+    if (y !== it.y && it.e.data) it.e.data.labelOffsetY = y - it.y
   }
 }

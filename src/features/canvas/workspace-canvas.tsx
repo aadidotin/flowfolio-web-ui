@@ -348,6 +348,7 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
         >
           <Background variant={BackgroundVariant.Dots} gap={20} size={1.3} />
           <ConnectBanner onCancel={commands.cancelConnect} />
+          {topics.length > 0 && <CanvasTips />}
           <CanvasToolbar
             onFitView={fitView}
             onAddTopic={() => commands.createIndependent()}
@@ -365,7 +366,7 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
                   : minimapNeutral
               }
               ariaLabel="Minimap"
-              className="m-3! overflow-hidden rounded-lg border shadow-sm"
+              className="m-3! overflow-hidden rounded-lg border shadow-sm max-sm:hidden!"
             />
           )}
         </ReactFlow>
@@ -421,6 +422,53 @@ function ConnectBanner({ onCancel }: { onCancel: () => void }) {
         <Button size="xs" variant="secondary" onClick={onCancel}>
           Cancel <span className="text-muted-foreground">Esc</span>
         </Button>
+      </div>
+    </Panel>
+  )
+}
+
+/** First-visit guidance; dismissed for good with "Got it". */
+function CanvasTips() {
+  const dismissed = useUIStore((s) => s.canvasTipsDismissed)
+  const dismiss = useUIStore((s) => s.dismissCanvasTips)
+  const connecting = useCanvasStore((s) => s.connectingFromId !== null)
+  if (dismissed || connecting) return null
+  const tips: [string, string][] = [
+    ["Click", "a card to see its details and notes"],
+    ["Tab / Enter", "add a subtopic / sibling"],
+    ["Double-click", "a card to rename it"],
+    ["Drag the dot", "under a card to connect topics"],
+    ["Drag a card", "onto another to nest it"],
+    ["Right-click", "for every action"],
+  ]
+  return (
+    <Panel position="top-left" className="m-3! max-sm:hidden">
+      <div
+        role="note"
+        aria-label="Map tips"
+        className="w-64 animate-in rounded-xl border bg-background/95 p-3 text-xs shadow-md backdrop-blur fade-in-0 slide-in-from-top-2"
+      >
+        <p className="mb-2 text-sm font-medium">Getting around the map</p>
+        <ul className="flex flex-col gap-1.5">
+          {tips.map(([k, v]) => (
+            <li key={k} className="flex gap-1.5 text-muted-foreground">
+              <span className="shrink-0 font-medium text-foreground">{k}</span>
+              {v}
+            </li>
+          ))}
+        </ul>
+        <div className="mt-3 flex items-center gap-1.5">
+          <Button size="xs" onClick={dismiss}>
+            Got it
+          </Button>
+          <Button
+            size="xs"
+            variant="ghost"
+            onClick={() => useUIStore.getState().setShortcutsOpen(true)}
+          >
+            All shortcuts <span className="text-muted-foreground">?</span>
+          </Button>
+        </div>
       </div>
     </Panel>
   )

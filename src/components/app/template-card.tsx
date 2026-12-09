@@ -28,7 +28,9 @@ export function TemplateCard({
   const openCreate = useUIStore((s) => s.openCreateWorkspace)
   const preview = useMemo(
     () =>
-      showPreview ? Object.values(instantiateTemplate("preview", template, 0).topics) : [],
+      showPreview
+        ? Object.values(instantiateTemplate("preview", template, 0).topics)
+        : [],
     [template, showPreview]
   )
 
@@ -49,10 +51,12 @@ export function TemplateCard({
             <h3 className="truncate text-sm font-medium">{template.name}</h3>
             <ArrowRightIcon className="size-3.5 shrink-0 -translate-x-1 text-muted-foreground opacity-0 transition-all group-hover/tpl:translate-x-0 group-hover/tpl:opacity-100" />
           </div>
-          <p className="line-clamp-2 text-xs text-muted-foreground">{template.description}</p>
+          <p className="line-clamp-2 text-xs text-muted-foreground">
+            {template.description}
+          </p>
           <p className="mt-2 text-[11px] text-muted-foreground/80">
-            {template.category} · {countNodes(template)} topics · {template.relations.length}{" "}
-            connections
+            {template.category} · {countNodes(template)} topics ·{" "}
+            {template.relations.length} connections
           </p>
         </div>
       </div>
