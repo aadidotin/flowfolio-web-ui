@@ -1,9 +1,11 @@
 import type { ID, Point } from "./types"
 
 export const LAYOUT = {
-  columnGap: 280,
-  rowGap: 96,
-  rootGap: 48,
+  /** Matches the rendered topic card width on the canvas. */
+  cardWidth: 232,
+  columnGap: 300,
+  rowGap: 112,
+  rootGap: 64,
 }
 
 interface LayoutInput {

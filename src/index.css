@@ -136,9 +136,65 @@
   .dot-grid {
     background-image: radial-gradient(
       circle at 1px 1px,
-      color-mix(in oklch, var(--foreground) 14%, transparent) 1px,
+      color-mix(in oklab, var(--foreground) 14%, transparent) 1px,
       transparent 0
     );
     background-size: 16px 16px;
   }
+}
+
+:root {
+  --hierarchy-edge: oklch(0.8 0 0);
+}
+.dark {
+  --hierarchy-edge: oklch(0.42 0 0);
+}
+
+/* ---- Canvas (React Flow) theming ---------------------------------------- */
+.workspace-canvas .react-flow {
+  --xy-background-color: color-mix(in oklab, var(--muted) 45%, var(--background));
+  --xy-background-pattern-dots-color: color-mix(in oklab, var(--foreground) 20%, transparent);
+  --xy-minimap-background-color: var(--card);
+  --xy-minimap-mask-background-color: color-mix(in oklab, var(--muted) 70%, transparent);
+  --xy-minimap-mask-stroke-color: var(--border);
+  --xy-selection-background-color: color-mix(in oklab, var(--primary) 8%, transparent);
+  --xy-selection-border: 1px dashed color-mix(in oklab, var(--primary) 60%, transparent);
+  --xy-attribution-background-color: transparent;
+}
+.workspace-canvas .react-flow__attribution {
+  opacity: 0.45;
+}
+.workspace-canvas .react-flow__node:focus-visible {
+  outline: none;
+}
+.workspace-canvas .react-flow__node:focus-visible > div {
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 60%, transparent);
+}
+.topic-handle {
+  opacity: 0;
+  width: 1px !important;
+  height: 1px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  border: none !important;
+  pointer-events: none;
+}
+.hierarchy-edge {
+  stroke: var(--hierarchy-edge) !important;
+  stroke-width: 1.5;
+  transition: stroke 150ms;
+}
+.hierarchy-edge.is-highlighted {
+  stroke: color-mix(in oklab, var(--primary) 55%, var(--hierarchy-edge)) !important;
+  stroke-width: 2;
+}
+.relationship-edge {
+  stroke-width: 1.5;
+  transition: opacity 150ms, stroke-width 150ms;
+}
+.relationship-edge.is-dimmed {
+  opacity: 0.18 !important;
+}
+.relationship-edge.is-emphasized {
+  stroke-width: 2.25;
 }

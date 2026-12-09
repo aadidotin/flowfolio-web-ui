@@ -1,0 +1,161 @@
+/**
+ * Maps the application data model to React Flow nodes and edges.
+ *
+ * This is the only place that knows about the canvas library's shapes; the
+ * domain model never depends on it. Pure and memoisable.
+ */
+import { MarkerType, type Edge, type Node } from "@xyflow/react"
+
+import { colorValue } from "@/domain/colors"
+import type {
+  ColorToken,
+  ID,
+  LineStyle,
+  Relationship,
+  RelationshipDirection,
+  RelationshipType,
+  Tag,
+  Topic,
+} from "@/domain/types"
+
+export const RELATIONSHIP_LABELS: Record<RelationshipType, string> = {
+  related: "related to",
+  "depends-on": "depends on",
+  uses: "uses",
+  references: "references",
+  prerequisite: "prerequisite for",
+  implements: "implements",
+  custom: "",
+}
+
+export interface TopicNodeData extends Record<string, unknown> {
+  topic: Topic
+  tags: Pick<Tag, "id" | "name" | "color">[]
+  childCount: number
+  /** All descendants, shown on the collapse badge. */
+  descendantCount: number
+  noteCount: number
+  depth: number
+}
+
+export type TopicFlowNode = Node<TopicNodeData, "topic">
+
+export interface RelationshipEdgeData extends Record<string, unknown> {
+  relationship: Relationship
+  label: string
+  lineStyle: LineStyle
+  direction: RelationshipDirection
+  color: ColorToken | null
+  /** True when an endpoint is hidden inside a collapsed branch. */
+  rerouted: boolean
+}
+
+export type HierarchyFlowEdge = Edge<Record<string, never>, "hierarchy">
+export type RelationshipFlowEdge = Edge<RelationshipEdgeData, "relationship">
+export type CanvasEdge = HierarchyFlowEdge | RelationshipFlowEdge
+
+export interface GraphInput {
+  topics: Topic[]
+  relationships: Relationship[]
+  tags: Record<ID, Tag>
+  noteCounts: Record<ID, number>
+}
+
+export function buildGraph({ topics, relationships, tags, noteCounts }: GraphInput) {
+  const byId = new Map(topics.map((t) => [t.id, t]))
+  const children = new Map<ID | null, Topic[]>()
+  for (const t of topics) {
+    // Orphans (parent missing) are treated as roots so they never vanish.
+    const key = t.parentId && byId.has(t.parentId) ? t.parentId : null
+    const list = children.get(key) ?? []
+    list.push(t)
+    children.set(key, list)
+  }
+  for (const list of children.values()) list.sort((a, b) => a.order - b.order)
+
+  const descendantCount = new Map<ID, number>()
+  const countDescendants = (id: ID): number => {
+    const cached = descendantCount.get(id)
+    if (cached != null) return cached
+    const n = (children.get(id) ?? []).reduce((sum, c) => sum + 1 + countDescendants(c.id), 0)
+    descendantCount.set(id, n)
+    return n
+  }
+
+  // Walk visible topics; remember the nearest visible ancestor of hidden ones.
+  const nodes: TopicFlowNode[] = []
+  const hierarchyEdges: HierarchyFlowEdge[] = []
+  const visibleAnchor = new Map<ID, ID>()
+
+  const visit = (t: Topic, depth: number, hiddenUnder: ID | null) => {
+    if (hiddenUnder) {
+      visibleAnchor.set(t.id, hiddenUnder)
+    } else {
+      visibleAnchor.set(t.id, t.id)
+      const kids = children.get(t.id) ?? []
+      nodes.push({
+        id: t.id,
+        type: "topic",
+        position: t.position,
+        data: {
+          topic: t,
+          tags: t.tagIds.map((id) => tags[id]).filter(Boolean),
+          childCount: kids.length,
+          descendantCount: countDescendants(t.id),
+          noteCount: noteCounts[t.id] ?? 0,
+          depth,
+        },
+      })
+      if (t.parentId && byId.has(t.parentId)) {
+        hierarchyEdges.push({
+          id: `h:${t.parentId}->${t.id}`,
+          type: "hierarchy",
+          source: t.parentId,
+          target: t.id,
+          sourceHandle: "out",
+          targetHandle: "in",
+          selectable: false,
+          focusable: false,
+          deletable: false,
+        })
+      }
+    }
+    const nextHidden = hiddenUnder ?? (t.collapsed ? t.id : null)
+    for (const kid of children.get(t.id) ?? []) visit(kid, depth + 1, nextHidden)
+  }
+  for (const root of children.get(null) ?? []) visit(root, 0, null)
+
+  const relationshipEdges: RelationshipFlowEdge[] = []
+  const seen = new Set<string>()
+  for (const r of relationships) {
+    const source = visibleAnchor.get(r.sourceId)
+    const target = visibleAnchor.get(r.targetId)
+    if (!source || !target || source === target) continue
+    const rerouted = source !== r.sourceId || target !== r.targetId
+    // Collapse duplicate rerouted edges into one to avoid clutter.
+    const key = rerouted ? `${source}|${target}` : r.id
+    if (seen.has(key)) continue
+    seen.add(key)
+
+    const color = r.color ? colorValue(r.color) : colorValue("slate")
+    const marker = { type: MarkerType.ArrowClosed, color, width: 16, height: 16 }
+    relationshipEdges.push({
+      id: `r:${r.id}`,
+      type: "relationship",
+      source,
+      target,
+      markerEnd: r.direction === "forward" || r.direction === "both" ? marker : undefined,
+      markerStart: r.direction === "backward" || r.direction === "both" ? marker : undefined,
+      data: {
+        relationship: r,
+        label: r.label || RELATIONSHIP_LABELS[r.type],
+        lineStyle: r.lineStyle,
+        direction: r.direction,
+        color: r.color,
+        rerouted,
+      },
+    })
+  }
+
+  return { nodes, edges: [...hierarchyEdges, ...relationshipEdges] as CanvasEdge[] }
+}

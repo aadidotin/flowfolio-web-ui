@@ -1,0 +1,278 @@
+import "@xyflow/react/dist/style.css"
+
+import {
+  Background,
+  BackgroundVariant,
+  MiniMap,
+  ReactFlow,
+  ReactFlowProvider,
+  useReactFlow,
+  type EdgeChangeset,
+  type EdgeTypes,
+  type NodeChangeset,
+  type NodeTypes,
+  type OnNodeDrag,
+  type XYPosition,
+} from "@xyflow/react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useSearchParams } from "react-router"
+import { useShallow } from "zustand/react/shallow"
+
+import { colorValue } from "@/domain/colors"
+import { LAYOUT } from "@/domain/layout"
+import type { ID } from "@/domain/types"
+import { useResolvedTheme } from "@/hooks/use-resolved-theme"
+import { useCanvasStore } from "@/store/canvas-store"
+import { useKnowledgeStore } from "@/store/knowledge-store"
+import { useWorkspaceTopics } from "@/store/selectors"
+import { useUIStore } from "@/store/ui-store"
+import { CanvasToolbar, MAX_ZOOM, MIN_ZOOM } from "./canvas-toolbar"
+import { HierarchyEdge, RelationshipEdge } from "./edges"
+import { buildGraph, type CanvasEdge, type TopicFlowNode } from "./graph"
+import { TopicNode } from "./topic-node"
+
+const nodeTypes: NodeTypes = { topic: TopicNode as NodeTypes[string] }
+const edgeTypes: EdgeTypes = {
+  hierarchy: HierarchyEdge as EdgeTypes[string],
+  relationship: RelationshipEdge as EdgeTypes[string],
+}
+
+const FIT_OPTIONS = { padding: 0.15, maxZoom: 1, duration: 300 }
+
+function isEditableTarget(target: EventTarget | null) {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || !!target.closest("input, textarea, select, [contenteditable='true']"))
+  )
+}
+
+export function WorkspaceCanvas({ workspaceId }: { workspaceId: ID }) {
+  return (
+    <ReactFlowProvider>
+      <CanvasInner workspaceId={workspaceId} />
+    </ReactFlowProvider>
+  )
+}
+
+function CanvasInner({ workspaceId }: { workspaceId: ID }) {
+  const rf = useReactFlow<TopicFlowNode, CanvasEdge>()
+  const theme = useResolvedTheme()
+
+  // ---- Domain data -------------------------------------------------------
+  const topics = useWorkspaceTopics(workspaceId)
+  const relationships = useKnowledgeStore(
+    useShallow((s) => Object.values(s.relationships).filter((r) => r.workspaceId === workspaceId))
+  )
+  const tags = useKnowledgeStore((s) => s.tags)
+  const notes = useKnowledgeStore((s) => s.notes)
+  const moveTopics = useKnowledgeStore((s) => s.moveTopics)
+  const setCollapsed = useKnowledgeStore((s) => s.setCollapsed)
+
+  const noteCounts = useMemo(() => {
+    const counts: Record<ID, number> = {}
+    for (const n of Object.values(notes)) counts[n.topicId] = (counts[n.topicId] ?? 0) + 1
+    return counts
+  }, [notes])
+
+  const graph = useMemo(
+    () => buildGraph({ topics, relationships, tags, noteCounts }),
+    [topics, relationships, tags, noteCounts]
+  )
+
+  // ---- Canvas-only state ------------------------------------------------
+  // Nodes are derived from the store; React Flow's transient changes
+  // (measured size, in-flight drag positions, selection) are layered on top.
+  const [measured, setMeasured] = useState<Record<ID, { width: number; height: number }>>({})
+  const [dragPositions, setDragPositions] = useState<Record<ID, XYPosition>>({})
+  const selectedTopicIds = useCanvasStore((s) => s.selectedTopicIds)
+  const selectedEdgeIds = useCanvasStore((s) => s.selectedEdgeIds)
+  const setSelection = useCanvasStore((s) => s.setSelection)
+  const setActiveTopic = useCanvasStore((s) => s.setActiveTopic)
+  const clearSelection = useCanvasStore((s) => s.clearSelection)
+  const setPreviousViewport = useCanvasStore((s) => s.setPreviousViewport)
+
+  const nodes = useMemo(() => {
+    const selected = new Set(selectedTopicIds)
+    return graph.nodes.map((n) => ({
+      ...n,
+      position: dragPositions[n.id] ?? n.position,
+      measured: measured[n.id],
+      selected: selected.has(n.id),
+    }))
+  }, [graph.nodes, dragPositions, measured, selectedTopicIds])
+
+  const edges = useMemo(() => {
+    const selected = new Set(selectedEdgeIds)
+    return graph.edges.map((e) => (selected.has(e.id) ? { ...e, selected: true } : e))
+  }, [graph.edges, selectedEdgeIds])
+
+  const onNodesChange = useCallback(
+    (changes: NodeChangeset<TopicFlowNode>) => {
+      const sizes: Record<ID, { width: number; height: number }> = {}
+      const moves: Record<ID, XYPosition> = {}
+      const select: Record<ID, boolean> = {}
+      for (const c of changes.toArray()) {
+        if (c.type === "dimensions" && c.dimensions) sizes[c.id] = c.dimensions
+        else if (c.type === "position" && c.position) moves[c.id] = c.position
+        else if (c.type === "select") select[c.id] = c.selected
+      }
+      if (Object.keys(sizes).length) setMeasured((m) => ({ ...m, ...sizes }))
+      if (Object.keys(moves).length) setDragPositions((p) => ({ ...p, ...moves }))
+      if (Object.keys(select).length) {
+        const { selectedTopicIds: current, selectedEdgeIds: edgeIds } = useCanvasStore.getState()
+        const next = current.filter((id) => select[id] !== false)
+        for (const [id, on] of Object.entries(select)) if (on && !next.includes(id)) next.push(id)
+        setSelection(next, edgeIds)
+      }
+    },
+    [setSelection]
+  )
+
+  const onEdgesChange = useCallback(
+    (changes: EdgeChangeset<CanvasEdge>) => {
+      const select = changes.getByType("select")
+      if (!select.length) return
+      const { selectedTopicIds: topicIds, selectedEdgeIds: current } = useCanvasStore.getState()
+      const next = new Set(current)
+      for (const c of select) {
+        if (c.selected) next.add(c.id)
+        else next.delete(c.id)
+      }
+      setSelection(topicIds, [...next])
+    },
+    [setSelection]
+  )
+
+  const onNodeDragStop: OnNodeDrag<TopicFlowNode> = useCallback(
+    (_event, _node, dragged) => {
+      moveTopics(Object.fromEntries(dragged.map((n) => [n.id, n.position])))
+      setDragPositions((p) => {
+        const next = { ...p }
+        for (const n of dragged) delete next[n.id]
+        return next
+      })
+    },
+    [moveTopics]
+  )
+
+  // ---- Viewport ----------------------------------------------------------
+  const [params, setParams] = useSearchParams()
+  const focusTopicId = params.get("topic")
+  const savedViewport = useUIStore((s) => s.viewports[workspaceId])
+  const saveViewport = useUIStore((s) => s.saveViewport)
+  const showMinimap = useUIStore((s) => s.showMinimap)
+
+  // Decide the initial camera once, on mount.
+  const [initialCamera] = useState(() =>
+    focusTopicId ? ("focus" as const) : savedViewport ? ("saved" as const) : ("fit" as const)
+  )
+
+  const fitView = useCallback(() => {
+    setPreviousViewport(rf.getViewport())
+    void rf.fitView(FIT_OPTIONS)
+  }, [rf, setPreviousViewport])
+
+  // Navigate to a topic requested via `?topic=` (search, dashboard links).
+  const firstFocus = useRef(true)
+  useEffect(() => {
+    if (!focusTopicId) return
+    const state = useKnowledgeStore.getState()
+    const topic = state.topics[focusTopicId]
+    if (!topic || topic.workspaceId !== workspaceId) return
+
+    // Reveal the topic if it sits inside a collapsed branch.
+    const collapsedAncestors: ID[] = []
+    for (let p = topic.parentId; p; p = state.topics[p]?.parentId ?? null) {
+      if (state.topics[p]?.collapsed) collapsedAncestors.push(p)
+    }
+    if (collapsedAncestors.length) setCollapsed(collapsedAncestors, false)
+
+    if (!firstFocus.current) setPreviousViewport(rf.getViewport())
+    const cx = topic.position.x + LAYOUT.cardWidth / 2
+    const cy = topic.position.y + 32
+    void rf.setCenter(cx, cy, {
+      zoom: Math.max(rf.getZoom(), 1),
+      duration: firstFocus.current ? 0 : 400,
+    })
+    firstFocus.current = false
+    setSelection([focusTopicId])
+    setActiveTopic(focusTopicId)
+    setParams(
+      (p) => {
+        p.delete("topic")
+        return p
+      },
+      { replace: true }
+    )
+  }, [focusTopicId, workspaceId, rf, setCollapsed, setSelection, setActiveTopic, setPreviousViewport, setParams])
+
+  // ---- Keyboard ------------------------------------------------------------
+  const wrapperRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (isEditableTarget(e.target) || e.metaKey || e.ctrlKey || e.altKey) return
+      // Ignore keys while a dialog/menu is open.
+      if (document.querySelector("[role='dialog'], [role='menu']")) return
+      if (e.shiftKey && e.code === "Digit1") {
+        e.preventDefault()
+        fitView()
+      } else if (e.key === "=" || e.key === "+") {
+        void rf.zoomIn({ duration: 150 })
+      } else if (e.key === "-" || e.key === "_") {
+        void rf.zoomOut({ duration: 150 })
+      } else if (e.key === "Escape") {
+        clearSelection()
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [rf, fitView, clearSelection])
+
+  const minimapNeutral = theme === "dark" ? "oklch(0.45 0 0)" : "oklch(0.82 0 0)"
+
+  return (
+    <div ref={wrapperRef} className="workspace-canvas absolute inset-0">
+      <ReactFlow<TopicFlowNode, CanvasEdge>
+        nodes={nodes}
+        edges={edges}
+        nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        onNodeDragStop={onNodeDragStop}
+        onNodeClick={(_e, node) => setActiveTopic(node.id)}
+        onMoveEnd={(_e, viewport) => saveViewport(workspaceId, viewport)}
+        defaultViewport={initialCamera === "saved" ? savedViewport : undefined}
+        fitView={initialCamera === "fit"}
+        fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
+        minZoom={MIN_ZOOM}
+        maxZoom={MAX_ZOOM}
+        forceColorMode={theme}
+        panOnDrag
+        selectionKeyCode="Shift"
+        multiSelectionKeyCode={["Meta", "Control", "Shift"]}
+        deleteKeyCode={null}
+        nodesConnectable={false}
+        zoomOnDoubleClick={false}
+        nodeDragThreshold={2}
+        elevateNodesOnSelect
+        onlyRenderVisibleElements
+        aria-label="Topic map"
+      >
+        <Background variant={BackgroundVariant.Dots} gap={20} size={1.3} />
+        <CanvasToolbar onFitView={fitView} />
+        {showMinimap && (
+          <MiniMap<TopicFlowNode>
+            position="bottom-right"
+            pannable
+            zoomable
+            nodeBorderRadius={8}
+            nodeColor={(n) => (n.data.topic.color ? colorValue(n.data.topic.color) : minimapNeutral)}
+            ariaLabel="Minimap"
+            className="m-3! overflow-hidden rounded-lg border shadow-sm"
+          />
+        )}
+      </ReactFlow>
+    </div>
+  )
+}

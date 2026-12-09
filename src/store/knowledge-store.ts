@@ -2,9 +2,9 @@ import { create } from "zustand"
 import { persist } from "zustand/middleware"
 
 import { mergeData, type NewWorkspaceInput } from "@/domain/factory"
-import { buildWorkspace, cloneWorkspace, removeWorkspace } from "@/domain/operations"
+import { buildWorkspace, cloneWorkspace, relayoutAll, removeWorkspace } from "@/domain/operations"
 import { createSeedData } from "@/domain/seed"
-import type { ID, KnowledgeData, Workspace } from "@/domain/types"
+import type { ID, KnowledgeData, Point, Workspace } from "@/domain/types"
 
 export type WorkspacePatch = Partial<
   Pick<Workspace, "name" | "description" | "icon" | "color">
@@ -19,6 +19,11 @@ interface KnowledgeActions {
   deleteWorkspace: (id: ID) => void
   markOpened: (id: ID) => void
   resetDemoData: () => void
+
+  /** Commits canvas positions (e.g. after a drag). */
+  moveTopics: (positions: Record<ID, Point>) => void
+  setCollapsed: (topicIds: ID[], collapsed: boolean) => void
+  toggleCollapsed: (topicId: ID) => void
 }
 
 export type KnowledgeState = KnowledgeData & KnowledgeActions
@@ -31,6 +36,14 @@ const pickData = (s: KnowledgeState): KnowledgeData => ({
   tags: s.tags,
   attachments: s.attachments,
 })
+
+function touchWorkspaces(workspaces: KnowledgeData["workspaces"], ids: Set<ID>) {
+  if (ids.size === 0) return workspaces
+  const now = Date.now()
+  const next = { ...workspaces }
+  for (const id of ids) if (next[id]) next[id] = { ...next[id], updatedAt: now }
+  return next
+}
 
 /**
  * Single source of truth for workspace content. Both the visual map and the
@@ -88,11 +101,44 @@ export const useKnowledgeStore = create<KnowledgeState>()(
         }),
 
       resetDemoData: () => set(createSeedData()),
+
+      moveTopics: (positions) =>
+        set((s) => {
+          const topics = { ...s.topics }
+          const touched = new Set<ID>()
+          for (const [id, position] of Object.entries(positions)) {
+            const t = topics[id]
+            if (!t) continue
+            topics[id] = { ...t, position: { x: Math.round(position.x), y: Math.round(position.y) } }
+            touched.add(t.workspaceId)
+          }
+          return { topics, workspaces: touchWorkspaces(s.workspaces, touched) }
+        }),
+
+      setCollapsed: (topicIds, collapsed) =>
+        set((s) => {
+          const topics = { ...s.topics }
+          for (const id of topicIds) if (topics[id]) topics[id] = { ...topics[id], collapsed }
+          return { topics }
+        }),
+
+      toggleCollapsed: (topicId) =>
+        set((s) => {
+          const t = s.topics[topicId]
+          if (!t) return s
+          return { topics: { ...s.topics, [topicId]: { ...t, collapsed: !t.collapsed } } }
+        }),
     }),
     {
       name: "lattice:knowledge",
-      version: 1,
+      version: 2,
       partialize: pickData,
+      migrate: (persisted, version) => {
+        let data = persisted as KnowledgeData
+        // v2: larger card spacing on the canvas — re-run the tidy layout.
+        if (version < 2) data = relayoutAll(data)
+        return data as KnowledgeState
+      },
     }
   )
 )

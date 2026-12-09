@@ -3,6 +3,12 @@ import { persist } from "zustand/middleware"
 
 import type { ID } from "@/domain/types"
 
+export interface SavedViewport {
+  x: number
+  y: number
+  zoom: number
+}
+
 export type ViewMode = "map" | "outline"
 
 export interface ConfirmRequest {
@@ -21,6 +27,9 @@ interface UIState {
   viewModes: Record<ID, ViewMode>
   confirm: ConfirmRequest | null
   onboardingDismissed: boolean
+  /** Last canvas viewport per workspace, restored when returning. */
+  viewports: Record<ID, SavedViewport>
+  showMinimap: boolean
 
   toggleSidebar: () => void
   setMobileSidebarOpen: (open: boolean) => void
@@ -31,6 +40,8 @@ interface UIState {
   requestConfirm: (req: ConfirmRequest) => void
   closeConfirm: () => void
   dismissOnboarding: () => void
+  saveViewport: (workspaceId: ID, viewport: SavedViewport) => void
+  toggleMinimap: () => void
 }
 
 /** Ephemeral + preference UI state, kept separate from workspace content. */
@@ -44,6 +55,8 @@ export const useUIStore = create<UIState>()(
       viewModes: {},
       confirm: null,
       onboardingDismissed: false,
+      viewports: {},
+      showMinimap: true,
 
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       setMobileSidebarOpen: (mobileSidebarOpen) => set({ mobileSidebarOpen }),
@@ -57,6 +70,9 @@ export const useUIStore = create<UIState>()(
       requestConfirm: (confirm) => set({ confirm }),
       closeConfirm: () => set({ confirm: null }),
       dismissOnboarding: () => set({ onboardingDismissed: true }),
+      saveViewport: (workspaceId, viewport) =>
+        set((s) => ({ viewports: { ...s.viewports, [workspaceId]: viewport } })),
+      toggleMinimap: () => set((s) => ({ showMinimap: !s.showMinimap })),
     }),
     {
       name: "lattice:ui",
@@ -65,6 +81,8 @@ export const useUIStore = create<UIState>()(
         sidebarCollapsed: s.sidebarCollapsed,
         viewModes: s.viewModes,
         onboardingDismissed: s.onboardingDismissed,
+        viewports: s.viewports,
+        showMinimap: s.showMinimap,
       }),
     }
   )

@@ -12,6 +12,7 @@ import {
   newId,
   type NewWorkspaceInput,
 } from "./factory"
+import { layoutTree } from "./layout"
 import { getTemplate } from "./templates"
 import type { ID, KnowledgeData } from "./types"
 
@@ -122,4 +123,15 @@ export function cloneWorkspace(
   }
 
   return { id: wsId, data: mergeData(data, out) }
+}
+
+/** Recomputes tidy-tree positions for every topic in every workspace. */
+export function relayoutAll(data: KnowledgeData): KnowledgeData {
+  const topics = { ...data.topics }
+  for (const wsId of Object.keys(data.workspaces)) {
+    const list = Object.values(topics).filter((t) => t.workspaceId === wsId)
+    const positions = layoutTree(list)
+    for (const t of list) topics[t.id] = { ...t, position: positions[t.id] ?? t.position }
+  }
+  return { ...data, topics }
 }

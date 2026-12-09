@@ -22,5 +22,5 @@ export function colorValue(token: ColorToken | null | undefined): string {
 
 /** A subtle tinted surface for the given color (works in both themes). */
 export function tint(token: ColorToken | null | undefined, percent = 14) {
-  return `color-mix(in oklch, ${colorValue(token)} ${percent}%, transparent)`
+  return `color-mix(in oklab, ${colorValue(token)} ${percent}%, transparent)`
 }
