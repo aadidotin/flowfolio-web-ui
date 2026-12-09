@@ -131,3 +131,14 @@
     @apply font-sans;
     }
 }
+@layer utilities {
+  /* Subtle dot pattern used behind canvas surfaces and previews. */
+  .dot-grid {
+    background-image: radial-gradient(
+      circle at 1px 1px,
+      color-mix(in oklch, var(--foreground) 14%, transparent) 1px,
+      transparent 0
+    );
+    background-size: 16px 16px;
+  }
+}
