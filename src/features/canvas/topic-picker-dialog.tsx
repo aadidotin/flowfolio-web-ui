@@ -59,6 +59,8 @@ export function TopicPickerDialog({
       onOpenChange={(o) => !o && onClose()}
       title={title}
       description={placeholder}
+      // Wide enough for a topic title plus its full path.
+      className="sm:max-w-3xl"
     >
       <Command filter={filterItems}>
         <CommandInput placeholder={placeholder} />
@@ -83,7 +85,9 @@ export function TopicPickerDialog({
                 )}
                 <span className="truncate">{topic.title || "Untitled"}</span>
                 {path && (
-                  <span className="ml-auto flex min-w-0 items-center gap-1 truncate pl-3 text-xs text-muted-foreground">
+                  // flex-1 (not ml-auto): CommandItem's hidden check icon
+                  // also has ml-auto, which would centre the path.
+                  <span className="flex min-w-0 flex-1 items-center justify-end gap-1 pl-3 text-xs text-muted-foreground">
                     <CornerDownRightIcon className="size-3 shrink-0" />
                     <span className="truncate">{path}</span>
                   </span>

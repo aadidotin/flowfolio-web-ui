@@ -21,6 +21,7 @@ import { useSearchParams } from "react-router"
 import { useShallow } from "zustand/react/shallow"
 
 import { Button } from "@/components/ui/button"
+import { Kbd } from "@/components/ui/kbd"
 import { colorValue } from "@/domain/colors"
 import { canReparent } from "@/domain/topic-ops"
 import { LAYOUT } from "@/domain/layout"
@@ -302,7 +303,7 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
   }, [panelOpen, panelTopicId, commands])
 
   const minimapNeutral =
-    theme === "dark" ? "oklch(0.45 0 0)" : "oklch(0.82 0 0)"
+    theme === "dark" ? "oklch(0.45 0.025 264)" : "oklch(0.82 0.015 264)"
 
   return (
     <CanvasContextMenu commands={commands} onFitView={fitView}>
@@ -445,37 +446,86 @@ function ConnectBanner({ onCancel }: { onCancel: () => void }) {
   )
 }
 
+/** A short stroke matching how hierarchy / relationship edges are drawn. */
+function LineSample({ dashed = false }: { dashed?: boolean }) {
+  return (
+    <svg width="44" height="8" aria-hidden className="overflow-visible">
+      <line
+        x1="1"
+        y1="4"
+        x2="43"
+        y2="4"
+        strokeLinecap="round"
+        style={
+          dashed
+            ? {
+                stroke: "var(--muted-foreground)",
+                strokeWidth: 1.5,
+                strokeDasharray: "6 5",
+              }
+            : { stroke: "var(--hierarchy-edge)", strokeWidth: 2 }
+        }
+      />
+    </svg>
+  )
+}
+
 /** First-visit guidance; dismissed for good with "Got it". */
 function CanvasTips() {
   const dismissed = useUIStore((s) => s.canvasTipsDismissed)
   const dismiss = useUIStore((s) => s.dismissCanvasTips)
   const connecting = useCanvasStore((s) => s.connectingFromId !== null)
   if (dismissed || connecting) return null
-  const tips: [string, string][] = [
-    ["Click", "a card to see its details and notes"],
-    ["Tab / Enter", "add a subtopic / sibling"],
-    ["Double-click", "a card to rename it"],
-    ["Drag the dot", "under a card to connect topics"],
-    ["Drag a card", "onto another to nest it"],
-    ["Right-click", "for every action"],
+  // [keys, what they do]: keys render as key caps, words as plain text.
+  const tips: [string[], string][] = [
+    [["Click"], "a card to open its details and notes"],
+    [["Tab"], "add a subtopic"],
+    [["Enter"], "add a sibling topic"],
+    [["Double-click"], "rename a card"],
+    [["Drag", "•"], "from the dot under a card to connect it"],
+    [["Right-click"], "see every action"],
   ]
   return (
     <Panel position="top-left" className="m-3! max-sm:hidden">
       <div
         role="note"
         aria-label="Map tips"
-        className="w-64 animate-in rounded-xl border bg-background/95 p-3 text-xs shadow-md backdrop-blur fade-in-0 slide-in-from-top-2"
+        className="w-72 animate-in rounded-xl border bg-background/95 p-3.5 text-xs shadow-md backdrop-blur fade-in-0 slide-in-from-top-2"
       >
-        <p className="mb-2 text-sm font-medium">Getting around the map</p>
-        <ul className="flex flex-col gap-1.5">
-          {tips.map(([k, v]) => (
-            <li key={k} className="flex gap-1.5 text-muted-foreground">
-              <span className="shrink-0 font-medium text-foreground">{k}</span>
+        <p className="text-sm font-medium">Getting around the map</p>
+        <ul className="mt-2.5 flex flex-col gap-2">
+          {tips.map(([keys, v]) => (
+            <li
+              key={keys.join()}
+              className="grid grid-cols-[5.5rem_1fr] items-center gap-2 text-muted-foreground"
+            >
+              <span className="flex gap-1">
+                {keys.map((k) => (
+                  <Kbd key={k} className="text-foreground">
+                    {k}
+                  </Kbd>
+                ))}
+              </span>
               {v}
             </li>
           ))}
         </ul>
-        <div className="mt-3 flex items-center gap-1.5">
+
+        <p className="mt-3.5 mb-2 font-medium text-foreground">
+          Reading the lines
+        </p>
+        <ul className="flex flex-col gap-1.5 text-muted-foreground">
+          <li className="grid grid-cols-[5.5rem_1fr] items-center gap-2">
+            <LineSample />
+            Topic and its subtopic
+          </li>
+          <li className="grid grid-cols-[5.5rem_1fr] items-center gap-2">
+            <LineSample dashed />
+            Connection between any two topics
+          </li>
+        </ul>
+
+        <div className="mt-3.5 flex items-center gap-1.5">
           <Button size="xs" onClick={dismiss}>
             Got it
           </Button>

@@ -6,7 +6,7 @@ import {
   Redo2Icon,
   SearchIcon,
   PanelRightIcon,
-  Settings2Icon,
+  EllipsisIcon,
   StarIcon,
   Undo2Icon,
 } from "lucide-react"
@@ -263,10 +263,11 @@ export function WorkspaceHeader({
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="Workspace settings"
+            aria-label="Workspace options"
+            title="Workspace options"
             className="text-muted-foreground"
           >
-            <Settings2Icon />
+            <EllipsisIcon />
           </Button>
         </WorkspaceActionsMenu>
         <DetailsToggle />

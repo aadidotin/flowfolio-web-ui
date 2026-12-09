@@ -1,6 +1,6 @@
 import { cn } from "cn"
 
-import { colorValue, tint } from "@/domain/colors"
+import { ink, tint } from "@/domain/colors"
 import type { ColorToken } from "@/domain/types"
 
 const SIZES = {
@@ -33,7 +33,7 @@ export function WorkspaceIcon({
         background: tint(color, 16),
         // ring colour via CSS var used by Tailwind's ring utilities
         ["--tw-ring-color" as string]: tint(color, 28),
-        color: colorValue(color),
+        color: ink(color, 80),
       }}
     >
       {icon}

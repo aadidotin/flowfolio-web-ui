@@ -14,7 +14,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { colorValue, tint } from "@/domain/colors"
+import { chipStyle, colorValue } from "@/domain/colors"
 import { tagsOf } from "@/domain/content-ops"
 import type { Tag, Topic } from "@/domain/types"
 import { ColorSwatches } from "@/features/canvas/topic-node-parts"
@@ -108,15 +108,10 @@ export function TagChip({
   tag: Tag
   onRemove?: () => void
 }) {
-  const c = colorValue(tag.color)
   return (
     <span
       className="inline-flex h-6 items-center gap-1 rounded-full border px-2 text-xs font-medium"
-      style={{
-        color: `color-mix(in oklab, ${c} 75%, var(--foreground))`,
-        background: tint(tag.color, 12),
-        borderColor: `color-mix(in oklab, ${c} 30%, transparent)`,
-      }}
+      style={chipStyle(tag.color, { border: true })}
     >
       {tag.name}
       {onRemove && (

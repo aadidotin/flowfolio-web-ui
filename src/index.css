@@ -50,71 +50,71 @@
 
 :root {
   --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --foreground: oklch(0.21 0.02 264);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.21 0.02 264);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.488 0.243 264.376);
-  --primary-foreground: oklch(0.97 0.014 254.604);
-  --secondary: oklch(0.967 0.001 286.375);
-  --secondary-foreground: oklch(0.21 0.006 285.885);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --popover-foreground: oklch(0.21 0.02 264);
+  --primary: oklch(0.53 0.17 266);
+  --primary-foreground: oklch(0.985 0.005 266);
+  --secondary: oklch(0.962 0.008 264);
+  --secondary-foreground: oklch(0.26 0.025 264);
+  --muted: oklch(0.966 0.007 264);
+  --muted-foreground: oklch(0.52 0.025 264);
+  --accent: oklch(0.955 0.012 264);
+  --accent-foreground: oklch(0.24 0.025 264);
+  --destructive: oklch(0.577 0.21 27);
+  --border: oklch(0.915 0.011 264);
+  --input: oklch(0.89 0.013 264);
+  --ring: oklch(0.62 0.15 266);
   --chart-1: oklch(0.828 0.111 230.318);
   --chart-2: oklch(0.685 0.169 237.323);
   --chart-3: oklch(0.588 0.158 241.966);
   --chart-4: oklch(0.5 0.134 242.749);
   --chart-5: oklch(0.443 0.11 240.79);
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.546 0.245 262.881);
-  --sidebar-primary-foreground: oklch(0.97 0.014 254.604);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar: oklch(0.982 0.005 264);
+  --sidebar-foreground: oklch(0.21 0.02 264);
+  --sidebar-primary: oklch(0.53 0.17 266);
+  --sidebar-primary-foreground: oklch(0.985 0.005 266);
+  --sidebar-accent: oklch(0.945 0.014 264);
+  --sidebar-accent-foreground: oklch(0.21 0.02 264);
+  --sidebar-border: oklch(0.915 0.011 264);
+  --sidebar-ring: oklch(0.62 0.15 266);
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.424 0.199 265.638);
-  --primary-foreground: oklch(0.97 0.014 254.604);
-  --secondary: oklch(0.274 0.006 286.033);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --background: oklch(0.185 0.016 264);
+  --foreground: oklch(0.955 0.006 264);
+  --card: oklch(0.225 0.019 264);
+  --card-foreground: oklch(0.955 0.006 264);
+  --popover: oklch(0.24 0.02 264);
+  --popover-foreground: oklch(0.955 0.006 264);
+  --primary: oklch(0.56 0.16 266);
+  --primary-foreground: oklch(0.99 0.004 266);
+  --secondary: oklch(0.275 0.022 264);
+  --secondary-foreground: oklch(0.955 0.006 264);
+  --muted: oklch(0.26 0.02 264);
+  --muted-foreground: oklch(0.72 0.022 264);
+  --accent: oklch(0.29 0.026 264);
+  --accent-foreground: oklch(0.965 0.006 264);
+  --destructive: oklch(0.68 0.19 22);
+  --border: oklch(0.31 0.022 264);
+  --input: oklch(0.35 0.024 264);
+  --ring: oklch(0.68 0.14 266);
   --chart-1: oklch(0.828 0.111 230.318);
   --chart-2: oklch(0.685 0.169 237.323);
   --chart-3: oklch(0.588 0.158 241.966);
   --chart-4: oklch(0.5 0.134 242.749);
   --chart-5: oklch(0.443 0.11 240.79);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.623 0.214 259.815);
-  --sidebar-primary-foreground: oklch(0.97 0.014 254.604);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --sidebar: oklch(0.165 0.015 264);
+  --sidebar-foreground: oklch(0.94 0.006 264);
+  --sidebar-primary: oklch(0.56 0.16 266);
+  --sidebar-primary-foreground: oklch(0.99 0.004 266);
+  --sidebar-accent: oklch(0.25 0.022 264);
+  --sidebar-accent-foreground: oklch(0.965 0.006 264);
+  --sidebar-border: oklch(0.27 0.02 264);
+  --sidebar-ring: oklch(0.68 0.14 266);
 }
 
 @layer base {
@@ -145,10 +145,10 @@
 }
 
 :root {
-  --hierarchy-edge: oklch(0.8 0 0);
+  --hierarchy-edge: oklch(0.8 0.018 264);
 }
 .dark {
-  --hierarchy-edge: oklch(0.42 0 0);
+  --hierarchy-edge: oklch(0.44 0.025 264);
 }
 
 /* ---- Canvas (React Flow) theming ---------------------------------------- */
@@ -178,6 +178,10 @@
   --xy-selection-border: 1px dashed
     color-mix(in oklab, var(--primary) 60%, transparent);
   --xy-attribution-background-color: transparent;
+}
+/* Dark: keep the canvas a step below the cards so they lift off it. */
+.dark .workspace-canvas .react-flow {
+  --xy-background-color: var(--background);
 }
 .workspace-canvas .react-flow__attribution {
   opacity: 0.45;
@@ -378,6 +382,9 @@
   color: var(--primary);
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+.dark .note-content a {
+  color: var(--ring);
 }
 .note-content hr {
   border-color: var(--border);

@@ -365,7 +365,8 @@ export function ColorSwatches({
       <div className="flex gap-1.5">
         <button
           type="button"
-          aria-label="Default color"
+          aria-label="No color"
+          title="No color"
           onClick={() => onChange(null)}
           className={cn(
             "flex size-6 items-center justify-center rounded-full border bg-card text-muted-foreground",
@@ -380,6 +381,7 @@ export function ColorSwatches({
             type="button"
             key={c}
             aria-label={COLORS[c].label}
+            title={COLORS[c].label}
             aria-pressed={value === c}
             onClick={() => onChange(c)}
             className={cn(

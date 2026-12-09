@@ -12,7 +12,7 @@ import { useState } from "react"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
-import { colorValue } from "@/domain/colors"
+import { chipStyle } from "@/domain/colors"
 import { RELATIONSHIP_TYPES } from "@/domain/relationship-ops"
 import type { Relationship, Topic } from "@/domain/types"
 import {
@@ -155,14 +155,7 @@ function ConnectionRow({
         <DirectionIcon rel={rel} outgoing={outgoing} />
         <span
           className="inline-flex h-5 shrink-0 items-center rounded-full border px-1.5 text-[11px] text-muted-foreground"
-          style={
-            rel.color
-              ? {
-                  borderColor: colorValue(rel.color),
-                  color: colorValue(rel.color),
-                }
-              : undefined
-          }
+          style={rel.color ? chipStyle(rel.color, { border: true }) : undefined}
         >
           {typeLabel(rel)}
         </span>

@@ -40,7 +40,7 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { colorValue, tint } from "@/domain/colors"
+import { chipStyle, colorValue } from "@/domain/colors"
 import { LAYOUT } from "@/domain/layout"
 import { canReparent } from "@/domain/topic-ops"
 import type { ID, Tag, Topic } from "@/domain/types"
@@ -752,10 +752,7 @@ function OutlineRow({
             <span
               key={tag.id}
               className="hidden rounded px-1 text-[10px] leading-4 font-medium sm:inline"
-              style={{
-                background: tint(tag.color, 14),
-                color: `color-mix(in oklab, ${colorValue(tag.color)} 75%, var(--foreground))`,
-              }}
+              style={chipStyle(tag.color)}
             >
               <Highlight text={tag.name} query={query} />
             </span>

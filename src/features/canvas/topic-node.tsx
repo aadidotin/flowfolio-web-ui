@@ -14,7 +14,7 @@ import {
 import { memo, useEffect, useRef } from "react"
 import { cn } from "cn"
 
-import { colorValue, tint } from "@/domain/colors"
+import { chipStyle, colorValue, tint } from "@/domain/colors"
 import { LAYOUT } from "@/domain/layout"
 import { useCanvasStore } from "@/store/canvas-store"
 import { useKnowledgeStore } from "@/store/knowledge-store"
@@ -222,17 +222,20 @@ export const TopicNode = memo(function TopicNode({
             {tags.slice(0, MAX_TAGS).map((tag) => (
               <span
                 key={tag.id}
-                className="max-w-20 truncate rounded px-1.5 py-px text-[10px] font-medium"
-                style={{
-                  background: tint(tag.color, 14),
-                  color: colorValue(tag.color),
-                }}
+                className="max-w-24 truncate rounded px-1.5 py-px text-[11px] leading-4 font-medium"
+                style={chipStyle(tag.color)}
               >
                 {tag.name}
               </span>
             ))}
             {tags.length > MAX_TAGS && (
-              <span className="text-[10px] text-muted-foreground">
+              <span
+                className="text-[11px] text-muted-foreground"
+                title={tags
+                  .slice(MAX_TAGS)
+                  .map((t) => t.name)
+                  .join(", ")}
+              >
                 +{tags.length - MAX_TAGS}
               </span>
             )}
@@ -240,7 +243,7 @@ export const TopicNode = memo(function TopicNode({
               {noteCount > 0 && (
                 <span
                   className="flex items-center gap-0.5"
-                  title={`${noteCount} notes`}
+                  title={`${noteCount} ${noteCount === 1 ? "note" : "notes"}`}
                 >
                   <FileTextIcon className="size-3" />
                   {noteCount}

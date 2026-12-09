@@ -4,7 +4,8 @@ export const LAYOUT = {
   /** Matches the rendered topic card width on the canvas. */
   cardWidth: 232,
   columnGap: 300,
-  rowGap: 112,
+  /** Leaves room for a card with a two-line description and tags. */
+  rowGap: 124,
   rootGap: 64,
 }
 
