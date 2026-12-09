@@ -1,0 +1,297 @@
+import { useReactFlow } from "@xyflow/react"
+import { useMemo } from "react"
+import { toast } from "sonner"
+
+import { LAYOUT } from "@/domain/layout"
+import {
+  childrenOf,
+  copyTopics,
+  descendantIds,
+  findFreeSpot,
+} from "@/domain/topic-ops"
+import type { ColorToken, ID, KnowledgeData, Point } from "@/domain/types"
+import { clipboard, useCanvasStore } from "@/store/canvas-store"
+import { useKnowledgeStore } from "@/store/knowledge-store"
+import { useUIStore } from "@/store/ui-store"
+
+const data = (): KnowledgeData => useKnowledgeStore.getState()
+const canvas = () => useCanvasStore.getState()
+
+export type NavDirection = "parent" | "child" | "prev" | "next"
+
+/**
+ * High-level topic commands shared by the context menus, keyboard
+ * shortcuts and card quick actions. Must be used inside a ReactFlowProvider.
+ */
+export function useTopicCommands(workspaceId: ID) {
+  const rf = useReactFlow()
+
+  return useMemo(() => {
+    const store = () => useKnowledgeStore.getState()
+
+    /** Pans just enough to bring a topic on screen, keeping the zoom. */
+    const reveal = (id: ID) => {
+      const t = data().topics[id]
+      const pane = document
+        .querySelector(".workspace-canvas")
+        ?.getBoundingClientRect()
+      if (!t || !pane) return
+      const topLeft = rf.flowToScreenPosition(t.position)
+      const bottomRight = rf.flowToScreenPosition({
+        x: t.position.x + LAYOUT.cardWidth,
+        y: t.position.y + 70,
+      })
+      const margin = 48
+      const visible =
+        topLeft.x >= pane.left + margin &&
+        topLeft.y >= pane.top + margin &&
+        bottomRight.x <= pane.right - margin &&
+        bottomRight.y <= pane.bottom - margin - 56
+      if (!visible) {
+        void rf.setCenter(
+          t.position.x + LAYOUT.cardWidth / 2,
+          t.position.y + 32,
+          {
+            zoom: rf.getZoom(),
+            duration: 250,
+          }
+        )
+      }
+    }
+
+    const focusNew = (id: ID) => {
+      canvas().setSelection([id])
+      canvas().setActiveTopic(id)
+      canvas().startEditing(id, true)
+      // Wait a frame so the node exists before panning to it.
+      requestAnimationFrame(() => reveal(id))
+    }
+
+    /** Centre of the visible canvas in flow coordinates. */
+    const viewportCenter = (): Point => {
+      const pane = document
+        .querySelector(".workspace-canvas")
+        ?.getBoundingClientRect()
+      if (!pane) return { x: 0, y: 0 }
+      const p = rf.screenToFlowPosition({
+        x: pane.left + pane.width / 2,
+        y: pane.top + pane.height / 2,
+      })
+      return { x: p.x - LAYOUT.cardWidth / 2, y: p.y - 28 }
+    }
+
+    const wsTopics = () =>
+      Object.values(data().topics).filter((t) => t.workspaceId === workspaceId)
+
+    const commands = {
+      reveal,
+
+      createChild(parentId: ID) {
+        const id = store().addTopic({ workspaceId, parentId })
+        focusNew(id)
+        return id
+      },
+
+      createSibling(refId: ID) {
+        const ref = data().topics[refId]
+        if (!ref) return null
+        const id = store().addTopic({
+          workspaceId,
+          parentId: ref.parentId,
+          afterId: refId,
+        })
+        focusNew(id)
+        return id
+      },
+
+      /** A new topic with no parent, at a canvas point (default: view centre). */
+      createIndependent(at?: Point) {
+        const position = findFreeSpot(wsTopics(), at ?? viewportCenter())
+        const id = store().addTopic({ workspaceId, parentId: null, position })
+        focusNew(id)
+        return id
+      },
+
+      edit(id: ID) {
+        canvas().setSelection([id])
+        canvas().startEditing(id)
+      },
+
+      remove(ids: ID[]) {
+        const d = data()
+        const valid = ids.filter((id) => d.topics[id])
+        if (!valid.length) return
+        const subtree = new Set(
+          valid.flatMap((id) => [id, ...descendantIds(d, id)])
+        )
+        const noteCount = Object.values(d.notes).filter((n) =>
+          subtree.has(n.topicId)
+        ).length
+        const first = d.topics[valid[0]]
+
+        const run = () => {
+          const { removed, count } = store().deleteTopics(valid)
+          canvas().clearSelection()
+          toast(
+            count === 1
+              ? `Deleted “${first.title || "Untitled"}”`
+              : `Deleted ${count} topics`,
+            {
+              action: {
+                label: "Undo",
+                onClick: () => {
+                  store().restoreRecords(removed)
+                  canvas().setSelection(valid)
+                },
+              },
+            }
+          )
+        }
+
+        const extra = subtree.size - valid.length
+        if (extra > 0 || noteCount > 0) {
+          const parts = []
+          if (extra > 0)
+            parts.push(`${extra} subtopic${extra === 1 ? "" : "s"}`)
+          if (noteCount > 0)
+            parts.push(`${noteCount} note${noteCount === 1 ? "" : "s"}`)
+          useUIStore.getState().requestConfirm({
+            title:
+              valid.length === 1
+                ? `Delete “${first.title || "Untitled"}”?`
+                : `Delete ${valid.length} topics?`,
+            description: `This also deletes ${parts.join(" and ")}, along with their connections.`,
+            confirmLabel: "Delete",
+            destructive: true,
+            onConfirm: run,
+          })
+        } else {
+          run()
+        }
+      },
+
+      duplicate(id: ID) {
+        const copy = store().duplicateTopic(id)
+        if (!copy) return
+        canvas().setSelection([copy])
+        canvas().setActiveTopic(copy)
+        requestAnimationFrame(() => reveal(copy))
+      },
+
+      copy(ids: ID[]) {
+        if (!ids.length) return
+        clipboard.current = copyTopics(data(), ids)
+        const n = Object.keys(clipboard.current.records.topics).length
+        toast(`Copied ${n} topic${n === 1 ? "" : "s"}`)
+      },
+
+      canPaste: () => !!clipboard.current?.rootIds.length,
+
+      /** Pastes as children of `parentId`, or as independent topics at `at`. */
+      paste(target: { parentId?: ID | null; at?: Point } = {}) {
+        const clip = clipboard.current
+        if (!clip?.rootIds.length) return
+        const d = data()
+        const parent = target.parentId ? d.topics[target.parentId] : undefined
+        let anchor: Point
+        if (parent) {
+          const kids = childrenOf(d, parent.id, workspaceId)
+          const last = kids[kids.length - 1]
+          anchor = last
+            ? { x: last.position.x, y: last.position.y + LAYOUT.rowGap }
+            : { x: parent.position.x + LAYOUT.columnGap, y: parent.position.y }
+        } else {
+          anchor = target.at ?? viewportCenter()
+        }
+        anchor = findFreeSpot(wsTopics(), anchor)
+        const ids = store().pasteTopics(clip, {
+          workspaceId,
+          parentId: parent?.id ?? null,
+          anchor,
+        })
+        canvas().setSelection(ids)
+        if (ids[0]) requestAnimationFrame(() => reveal(ids[0]))
+      },
+
+      setColor(ids: ID[], color: ColorToken | null) {
+        store().updateTopics(ids, { color })
+      },
+
+      setIcon(ids: ID[], icon: string | null) {
+        store().updateTopics(ids, { icon })
+      },
+
+      rename(id: ID, title: string) {
+        store().updateTopics([id], { title })
+      },
+
+      moveTo(id: ID, parentId: ID | null) {
+        const before = data().topics[id]?.parentId
+        store().reparentTopic(id, parentId)
+        const after = data().topics[id]?.parentId
+        if (before === after) return
+        const parentTitle = parentId
+          ? data().topics[parentId]?.title || "Untitled"
+          : null
+        toast(
+          parentTitle
+            ? `Moved under “${parentTitle}”`
+            : "Detached to an independent topic",
+          {
+            action: {
+              label: "Undo",
+              onClick: () => store().reparentTopic(id, before ?? null),
+            },
+          }
+        )
+        requestAnimationFrame(() => reveal(id))
+      },
+
+      shiftOrder(id: ID, delta: -1 | 1) {
+        store().shiftTopicOrder(id, delta)
+      },
+
+      selectAll() {
+        canvas().setSelection(wsTopics().map((t) => t.id))
+      },
+
+      tidy() {
+        const before = Object.fromEntries(
+          wsTopics().map((t) => [t.id, t.position])
+        )
+        store().tidyLayout(workspaceId)
+        toast("Layout tidied", {
+          action: { label: "Undo", onClick: () => store().moveTopics(before) },
+        })
+      },
+
+      toggleCollapsed(id: ID) {
+        store().toggleCollapsed(id)
+      },
+
+      /** Keyboard navigation through the hierarchy. */
+      navigate(from: ID, dir: NavDirection) {
+        const d = data()
+        const t = d.topics[from]
+        if (!t) return
+        let next: ID | undefined
+        if (dir === "parent") next = t.parentId ?? undefined
+        else if (dir === "child") {
+          if (t.collapsed) store().toggleCollapsed(t.id)
+          next = childrenOf(d, t.id, workspaceId)[0]?.id
+        } else {
+          const sibs = childrenOf(d, t.parentId, workspaceId)
+          const i = sibs.findIndex((s) => s.id === from)
+          next = sibs[i + (dir === "next" ? 1 : -1)]?.id
+        }
+        if (!next) return
+        canvas().setSelection([next])
+        canvas().setActiveTopic(next)
+        reveal(next)
+      },
+    }
+    return commands
+  }, [rf, workspaceId])
+}
+
+export type TopicCommands = ReturnType<typeof useTopicCommands>

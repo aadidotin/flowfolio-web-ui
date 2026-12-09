@@ -61,7 +61,12 @@ export interface GraphInput {
   noteCounts: Record<ID, number>
 }
 
-export function buildGraph({ topics, relationships, tags, noteCounts }: GraphInput) {
+export function buildGraph({
+  topics,
+  relationships,
+  tags,
+  noteCounts,
+}: GraphInput) {
   const byId = new Map(topics.map((t) => [t.id, t]))
   const children = new Map<ID | null, Topic[]>()
   for (const t of topics) {
@@ -77,7 +82,10 @@ export function buildGraph({ topics, relationships, tags, noteCounts }: GraphInp
   const countDescendants = (id: ID): number => {
     const cached = descendantCount.get(id)
     if (cached != null) return cached
-    const n = (children.get(id) ?? []).reduce((sum, c) => sum + 1 + countDescendants(c.id), 0)
+    const n = (children.get(id) ?? []).reduce(
+      (sum, c) => sum + 1 + countDescendants(c.id),
+      0
+    )
     descendantCount.set(id, n)
     return n
   }
@@ -121,7 +129,8 @@ export function buildGraph({ topics, relationships, tags, noteCounts }: GraphInp
       }
     }
     const nextHidden = hiddenUnder ?? (t.collapsed ? t.id : null)
-    for (const kid of children.get(t.id) ?? []) visit(kid, depth + 1, nextHidden)
+    for (const kid of children.get(t.id) ?? [])
+      visit(kid, depth + 1, nextHidden)
   }
   for (const root of children.get(null) ?? []) visit(root, 0, null)
 
@@ -138,14 +147,25 @@ export function buildGraph({ topics, relationships, tags, noteCounts }: GraphInp
     seen.add(key)
 
     const color = r.color ? colorValue(r.color) : colorValue("slate")
-    const marker = { type: MarkerType.ArrowClosed, color, width: 16, height: 16 }
+    const marker = {
+      type: MarkerType.ArrowClosed,
+      color,
+      width: 16,
+      height: 16,
+    }
     relationshipEdges.push({
       id: `r:${r.id}`,
       type: "relationship",
       source,
       target,
-      markerEnd: r.direction === "forward" || r.direction === "both" ? marker : undefined,
-      markerStart: r.direction === "backward" || r.direction === "both" ? marker : undefined,
+      markerEnd:
+        r.direction === "forward" || r.direction === "both"
+          ? marker
+          : undefined,
+      markerStart:
+        r.direction === "backward" || r.direction === "both"
+          ? marker
+          : undefined,
       data: {
         relationship: r,
         label: r.label || RELATIONSHIP_LABELS[r.type],
@@ -157,5 +177,8 @@ export function buildGraph({ topics, relationships, tags, noteCounts }: GraphInp
     })
   }
 
-  return { nodes, edges: [...hierarchyEdges, ...relationshipEdges] as CanvasEdge[] }
+  return {
+    nodes,
+    edges: [...hierarchyEdges, ...relationshipEdges] as CanvasEdge[],
+  }
 }

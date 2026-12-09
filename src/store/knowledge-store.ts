@@ -2,8 +2,14 @@ import { create } from "zustand"
 import { persist } from "zustand/middleware"
 
 import { mergeData, type NewWorkspaceInput } from "@/domain/factory"
-import { buildWorkspace, cloneWorkspace, relayoutAll, removeWorkspace } from "@/domain/operations"
+import {
+  buildWorkspace,
+  cloneWorkspace,
+  relayoutAll,
+  removeWorkspace,
+} from "@/domain/operations"
 import { createSeedData } from "@/domain/seed"
+import * as ops from "@/domain/topic-ops"
 import type { ID, KnowledgeData, Point, Workspace } from "@/domain/types"
 
 export type WorkspacePatch = Partial<
@@ -24,6 +30,21 @@ interface KnowledgeActions {
   moveTopics: (positions: Record<ID, Point>) => void
   setCollapsed: (topicIds: ID[], collapsed: boolean) => void
   toggleCollapsed: (topicId: ID) => void
+
+  addTopic: (input: ops.AddTopicInput) => ID
+  updateTopics: (ids: ID[], patch: ops.TopicPatch) => void
+  /** Deletes topics with their subtrees; returns what was removed (for undo). */
+  deleteTopics: (ids: ID[]) => { removed: ops.RemovedRecords; count: number }
+  restoreRecords: (removed: ops.RemovedRecords) => void
+  duplicateTopic: (id: ID) => ID | null
+  pasteTopics: (clip: ops.TopicClipboard, opts: ops.PasteOptions) => ID[]
+  reparentTopic: (
+    id: ID,
+    parentId: ID | null,
+    opts?: { position?: Point; keepPosition?: boolean }
+  ) => void
+  shiftTopicOrder: (id: ID, delta: -1 | 1) => void
+  tidyLayout: (workspaceId: ID) => void
 }
 
 export type KnowledgeState = KnowledgeData & KnowledgeActions
@@ -37,7 +58,10 @@ const pickData = (s: KnowledgeState): KnowledgeData => ({
   attachments: s.attachments,
 })
 
-function touchWorkspaces(workspaces: KnowledgeData["workspaces"], ids: Set<ID>) {
+function touchWorkspaces(
+  workspaces: KnowledgeData["workspaces"],
+  ids: Set<ID>
+) {
   if (ids.size === 0) return workspaces
   const now = Date.now()
   const next = { ...workspaces }
@@ -66,7 +90,10 @@ export const useKnowledgeStore = create<KnowledgeState>()(
           const ws = s.workspaces[id]
           if (!ws) return s
           return {
-            workspaces: { ...s.workspaces, [id]: { ...ws, ...patch, updatedAt: Date.now() } },
+            workspaces: {
+              ...s.workspaces,
+              [id]: { ...ws, ...patch, updatedAt: Date.now() },
+            },
           }
         }),
 
@@ -74,7 +101,12 @@ export const useKnowledgeStore = create<KnowledgeState>()(
         set((s) => {
           const ws = s.workspaces[id]
           if (!ws) return s
-          return { workspaces: { ...s.workspaces, [id]: { ...ws, starred: !ws.starred } } }
+          return {
+            workspaces: {
+              ...s.workspaces,
+              [id]: { ...ws, starred: !ws.starred },
+            },
+          }
         }),
 
       setArchived: (id, archived) =>
@@ -97,7 +129,12 @@ export const useKnowledgeStore = create<KnowledgeState>()(
         set((s) => {
           const ws = s.workspaces[id]
           if (!ws) return s
-          return { workspaces: { ...s.workspaces, [id]: { ...ws, lastOpenedAt: Date.now() } } }
+          return {
+            workspaces: {
+              ...s.workspaces,
+              [id]: { ...ws, lastOpenedAt: Date.now() },
+            },
+          }
         }),
 
       resetDemoData: () => set(createSeedData()),
@@ -109,7 +146,13 @@ export const useKnowledgeStore = create<KnowledgeState>()(
           for (const [id, position] of Object.entries(positions)) {
             const t = topics[id]
             if (!t) continue
-            topics[id] = { ...t, position: { x: Math.round(position.x), y: Math.round(position.y) } }
+            topics[id] = {
+              ...t,
+              position: {
+                x: Math.round(position.x),
+                y: Math.round(position.y),
+              },
+            }
             touched.add(t.workspaceId)
           }
           return { topics, workspaces: touchWorkspaces(s.workspaces, touched) }
@@ -118,7 +161,8 @@ export const useKnowledgeStore = create<KnowledgeState>()(
       setCollapsed: (topicIds, collapsed) =>
         set((s) => {
           const topics = { ...s.topics }
-          for (const id of topicIds) if (topics[id]) topics[id] = { ...topics[id], collapsed }
+          for (const id of topicIds)
+            if (topics[id]) topics[id] = { ...topics[id], collapsed }
           return { topics }
         }),
 
@@ -126,8 +170,44 @@ export const useKnowledgeStore = create<KnowledgeState>()(
         set((s) => {
           const t = s.topics[topicId]
           if (!t) return s
-          return { topics: { ...s.topics, [topicId]: { ...t, collapsed: !t.collapsed } } }
+          return {
+            topics: {
+              ...s.topics,
+              [topicId]: { ...t, collapsed: !t.collapsed },
+            },
+          }
         }),
+
+      addTopic: (input) => {
+        const result = ops.addTopic(pickData(get()), input)
+        set(result.data)
+        return result.id
+      },
+      updateTopics: (ids, patch) =>
+        set((s) => ops.updateTopics(pickData(s), ids, patch)),
+      deleteTopics: (ids) => {
+        const result = ops.deleteTopics(pickData(get()), ids)
+        set(result.data)
+        return { removed: result.removed, count: result.count }
+      },
+      restoreRecords: (removed) =>
+        set((s) => ops.restoreRecords(pickData(s), removed)),
+      duplicateTopic: (id) => {
+        const result = ops.duplicateTopic(pickData(get()), id)
+        set(result.data)
+        return result.rootIds[0] ?? null
+      },
+      pasteTopics: (clip, opts) => {
+        const result = ops.pasteTopics(pickData(get()), clip, opts)
+        set(result.data)
+        return result.rootIds
+      },
+      reparentTopic: (id, parentId, opts) =>
+        set((s) => ops.reparentTopic(pickData(s), id, parentId, opts)),
+      shiftTopicOrder: (id, delta) =>
+        set((s) => ops.shiftOrder(pickData(s), id, delta)),
+      tidyLayout: (workspaceId) =>
+        set((s) => ops.tidyLayout(pickData(s), workspaceId)),
     }),
     {
       name: "lattice:knowledge",

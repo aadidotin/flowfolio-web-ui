@@ -58,20 +58,28 @@ export const useUIStore = create<UIState>()(
       viewports: {},
       showMinimap: true,
 
-      toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
+      toggleSidebar: () =>
+        set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       setMobileSidebarOpen: (mobileSidebarOpen) => set({ mobileSidebarOpen }),
       setCommandOpen: (commandOpen) => set({ commandOpen }),
       openCreateWorkspace: (templateId = null) =>
-        set({ createWorkspace: { open: true, templateId }, commandOpen: false }),
+        set({
+          createWorkspace: { open: true, templateId },
+          commandOpen: false,
+        }),
       closeCreateWorkspace: () =>
-        set((s) => ({ createWorkspace: { ...s.createWorkspace, open: false } })),
+        set((s) => ({
+          createWorkspace: { ...s.createWorkspace, open: false },
+        })),
       setViewMode: (workspaceId, mode) =>
         set((s) => ({ viewModes: { ...s.viewModes, [workspaceId]: mode } })),
       requestConfirm: (confirm) => set({ confirm }),
       closeConfirm: () => set({ confirm: null }),
       dismissOnboarding: () => set({ onboardingDismissed: true }),
       saveViewport: (workspaceId, viewport) =>
-        set((s) => ({ viewports: { ...s.viewports, [workspaceId]: viewport } })),
+        set((s) => ({
+          viewports: { ...s.viewports, [workspaceId]: viewport },
+        })),
       toggleMinimap: () => set((s) => ({ showMinimap: !s.showMinimap })),
     }),
     {

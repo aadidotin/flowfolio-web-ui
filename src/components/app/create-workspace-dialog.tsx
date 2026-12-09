@@ -17,16 +17,13 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { COLORS, COLOR_TOKENS } from "@/domain/colors"
+import { WORKSPACE_EMOJIS } from "@/domain/icons"
 import { getTemplate, TEMPLATES } from "@/domain/templates"
 import type { ColorToken } from "@/domain/types"
 import { useKnowledgeStore } from "@/store/knowledge-store"
 import { useUIStore } from "@/store/ui-store"
 import { WorkspaceIcon } from "./workspace-icon"
 
-export const WORKSPACE_EMOJIS = [
-  "🗂️", "💻", "📚", "🏗️", "🔬", "🧠", "📈", "🗓️", "🚀", "🎯",
-  "🧬", "🎨", "🧮", "📝", "💡", "🌍", "⚙️", "🔒", "📦", "🧭",
-]
 
 export function IconColorPicker({
   icon,

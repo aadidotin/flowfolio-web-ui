@@ -1,0 +1,427 @@
+/**
+ * Pure topic operations over `KnowledgeData`. No React, no canvas library.
+ * Each returns the next data (and any ids the caller needs).
+ */
+import { emptyData, newId } from "./factory"
+import { LAYOUT, layoutTree } from "./layout"
+import type { ColorToken, ID, KnowledgeData, Point, Topic } from "./types"
+
+// ---------------------------------------------------------------------------
+// Queries
+
+export function childrenOf(data: KnowledgeData, parentId: ID | null, workspaceId: ID): Topic[] {
+  return Object.values(data.topics)
+    .filter((t) => t.workspaceId === workspaceId && t.parentId === parentId)
+    .sort((a, b) => a.order - b.order)
+}
+
+export function descendantIds(data: KnowledgeData, id: ID): ID[] {
+  const byParent = new Map<ID, ID[]>()
+  for (const t of Object.values(data.topics)) {
+    if (!t.parentId) continue
+    const list = byParent.get(t.parentId) ?? []
+    list.push(t.id)
+    byParent.set(t.parentId, list)
+  }
+  const out: ID[] = []
+  const stack = [...(byParent.get(id) ?? [])]
+  while (stack.length) {
+    const next = stack.pop()!
+    out.push(next)
+    stack.push(...(byParent.get(next) ?? []))
+  }
+  return out
+}
+
+export function ancestorIds(data: KnowledgeData, id: ID): ID[] {
+  const out: ID[] = []
+  for (let p = data.topics[id]?.parentId; p; p = data.topics[p]?.parentId ?? null) out.push(p)
+  return out
+}
+
+/** Whether `candidateParent` may become the parent of `id` (no cycles). */
+export function canReparent(data: KnowledgeData, id: ID, candidateParent: ID | null) {
+  if (candidateParent === null) return true
+  if (candidateParent === id) return false
+  return !ancestorIds(data, candidateParent).includes(id)
+}
+
+// ---------------------------------------------------------------------------
+// Placement
+
+const CARD_H = 64
+
+/** Nudges a point downward until it no longer overlaps an existing card. */
+export function findFreeSpot(topics: Topic[], start: Point, ignore = new Set<ID>()): Point {
+  const p = { ...start }
+  for (let i = 0; i < 200; i++) {
+    const hit = topics.some(
+      (t) =>
+        !ignore.has(t.id) &&
+        Math.abs(t.position.x - p.x) < LAYOUT.cardWidth - 8 &&
+        Math.abs(t.position.y - p.y) < CARD_H + 8
+    )
+    if (!hit) return p
+    p.y += CARD_H + 24
+  }
+  return p
+}
+
+function workspaceTopics(data: KnowledgeData, workspaceId: ID) {
+  return Object.values(data.topics).filter((t) => t.workspaceId === workspaceId)
+}
+
+/** Position for a new last child of `parent`. */
+export function placeChild(data: KnowledgeData, parent: Topic): Point {
+  const siblings = childrenOf(data, parent.id, parent.workspaceId)
+  const last = siblings[siblings.length - 1]
+  const start = last
+    ? { x: last.position.x, y: last.position.y + LAYOUT.rowGap }
+    : { x: parent.position.x + LAYOUT.columnGap, y: parent.position.y }
+  return findFreeSpot(workspaceTopics(data, parent.workspaceId), start)
+}
+
+/** Position for a new sibling directly after `ref`. */
+export function placeSibling(data: KnowledgeData, ref: Topic): Point {
+  return findFreeSpot(workspaceTopics(data, ref.workspaceId), {
+    x: ref.position.x,
+    y: ref.position.y + LAYOUT.rowGap,
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Mutations
+
+function touch(data: KnowledgeData, workspaceId: ID, now: number): KnowledgeData["workspaces"] {
+  const ws = data.workspaces[workspaceId]
+  return ws ? { ...data.workspaces, [workspaceId]: { ...ws, updatedAt: now } } : data.workspaces
+}
+
+/** Shifts sibling orders so that a topic can be inserted at `order`. */
+function makeRoomAt(topics: Record<ID, Topic>, workspaceId: ID, parentId: ID | null, order: number) {
+  for (const t of Object.values(topics)) {
+    if (t.workspaceId === workspaceId && t.parentId === parentId && t.order >= order) {
+      topics[t.id] = { ...t, order: t.order + 1 }
+    }
+  }
+}
+
+export interface AddTopicInput {
+  workspaceId: ID
+  parentId: ID | null
+  title?: string
+  position?: Point
+  /** Insert directly after this sibling (otherwise appended). */
+  afterId?: ID
+  icon?: string | null
+  color?: ColorToken | null
+}
+
+export function addTopic(data: KnowledgeData, input: AddTopicInput, now = Date.now()) {
+  const topics = { ...data.topics }
+  const siblings = childrenOf(data, input.parentId, input.workspaceId)
+  let order = siblings.length ? siblings[siblings.length - 1].order + 1 : 0
+  const after = input.afterId ? topics[input.afterId] : undefined
+  if (after && after.parentId === input.parentId) {
+    order = after.order + 1
+    makeRoomAt(topics, input.workspaceId, input.parentId, order)
+  }
+
+  const parent = input.parentId ? data.topics[input.parentId] : undefined
+  const position =
+    input.position ??
+    (after ? placeSibling(data, after) : parent ? placeChild(data, parent) : { x: 0, y: 0 })
+
+  const topic: Topic = {
+    id: newId("tp"),
+    workspaceId: input.workspaceId,
+    parentId: input.parentId,
+    order,
+    title: input.title ?? "",
+    description: "",
+    icon: input.icon ?? null,
+    color: input.color ?? null,
+    tagIds: [],
+    position,
+    collapsed: false,
+    createdAt: now,
+    updatedAt: now,
+  }
+  topics[topic.id] = topic
+  // Expanding the parent so the new child is visible.
+  if (parent?.collapsed) topics[parent.id] = { ...parent, collapsed: false }
+
+  return {
+    id: topic.id,
+    data: { ...data, topics, workspaces: touch(data, input.workspaceId, now) },
+  }
+}
+
+export type TopicPatch = Partial<Pick<Topic, "title" | "description" | "icon" | "color" | "tagIds">>
+
+export function updateTopics(data: KnowledgeData, ids: ID[], patch: TopicPatch, now = Date.now()) {
+  const topics = { ...data.topics }
+  let workspaces = data.workspaces
+  for (const id of ids) {
+    const t = topics[id]
+    if (!t) continue
+    topics[id] = { ...t, ...patch, updatedAt: now }
+    workspaces = touch({ ...data, workspaces }, t.workspaceId, now)
+  }
+  return { ...data, topics, workspaces }
+}
+
+/** Records removed by a delete, so the deletion can be undone. */
+export type RemovedRecords = Omit<KnowledgeData, "workspaces">
+
+/** Deletes topics together with their subtrees and everything attached. */
+export function deleteTopics(data: KnowledgeData, ids: ID[], now = Date.now()) {
+  const doomed = new Set<ID>()
+  for (const id of ids) {
+    if (!data.topics[id]) continue
+    doomed.add(id)
+    for (const d of descendantIds(data, id)) doomed.add(d)
+  }
+  const removed: RemovedRecords = emptyData()
+  const next: KnowledgeData = {
+    ...data,
+    topics: { ...data.topics },
+    relationships: { ...data.relationships },
+    notes: { ...data.notes },
+    attachments: { ...data.attachments },
+  }
+  const workspaceIds = new Set<ID>()
+  for (const id of doomed) {
+    removed.topics[id] = data.topics[id]
+    workspaceIds.add(data.topics[id].workspaceId)
+    delete next.topics[id]
+  }
+  for (const r of Object.values(data.relationships)) {
+    if (doomed.has(r.sourceId) || doomed.has(r.targetId)) {
+      removed.relationships[r.id] = r
+      delete next.relationships[r.id]
+    }
+  }
+  for (const n of Object.values(data.notes)) {
+    if (doomed.has(n.topicId)) {
+      removed.notes[n.id] = n
+      delete next.notes[n.id]
+    }
+  }
+  for (const a of Object.values(data.attachments)) {
+    if (doomed.has(a.topicId)) {
+      removed.attachments[a.id] = a
+      delete next.attachments[a.id]
+    }
+  }
+  for (const ws of workspaceIds) next.workspaces = touch(next, ws, now)
+  return { data: next, removed, count: doomed.size }
+}
+
+export function restoreRecords(data: KnowledgeData, removed: RemovedRecords): KnowledgeData {
+  return {
+    ...data,
+    topics: { ...data.topics, ...removed.topics },
+    relationships: { ...data.relationships, ...removed.relationships },
+    notes: { ...data.notes, ...removed.notes },
+    tags: { ...data.tags, ...removed.tags },
+    attachments: { ...data.attachments, ...removed.attachments },
+  }
+}
+
+/**
+ * A detached copy of topic subtrees (with internal relationships, notes and
+ * attachments) that can be pasted anywhere — used by duplicate and paste.
+ */
+export interface TopicClipboard {
+  rootIds: ID[]
+  records: RemovedRecords
+}
+
+export function copyTopics(data: KnowledgeData, ids: ID[]): TopicClipboard {
+  // Skip ids whose ancestor is also copied; they come along with it.
+  const set = new Set(ids)
+  const rootIds = ids.filter((id) => data.topics[id] && !ancestorIds(data, id).some((a) => set.has(a)))
+  const all = new Set<ID>()
+  for (const id of rootIds) {
+    all.add(id)
+    for (const d of descendantIds(data, id)) all.add(d)
+  }
+  const records: RemovedRecords = emptyData()
+  for (const id of all) records.topics[id] = data.topics[id]
+  for (const r of Object.values(data.relationships))
+    if (all.has(r.sourceId) && all.has(r.targetId)) records.relationships[r.id] = r
+  for (const n of Object.values(data.notes)) if (all.has(n.topicId)) records.notes[n.id] = n
+  for (const a of Object.values(data.attachments)) if (all.has(a.topicId)) records.attachments[a.id] = a
+  return { rootIds, records }
+}
+
+export interface PasteOptions {
+  workspaceId: ID
+  /** Parent for the pasted roots (null = independent topics). */
+  parentId: ID | null
+  /** Where the first pasted root should land. Others keep relative offsets. */
+  anchor: Point
+  afterId?: ID
+}
+
+export function pasteTopics(data: KnowledgeData, clip: TopicClipboard, opts: PasteOptions, now = Date.now()) {
+  const remap = new Map<ID, ID>()
+  for (const id of Object.keys(clip.records.topics)) remap.set(id, newId("tp"))
+  const first = clip.records.topics[clip.rootIds[0]]
+  if (!first) return { data, rootIds: [] as ID[] }
+  const dx = opts.anchor.x - first.position.x
+  const dy = opts.anchor.y - first.position.y
+
+  const topics = { ...data.topics }
+  const siblings = childrenOf(data, opts.parentId, opts.workspaceId)
+  let order = siblings.length ? siblings[siblings.length - 1].order + 1 : 0
+  const after = opts.afterId ? topics[opts.afterId] : undefined
+  if (after && after.parentId === opts.parentId) {
+    order = after.order + 1
+    for (let i = 0; i < clip.rootIds.length; i++) makeRoomAt(topics, opts.workspaceId, opts.parentId, order)
+  }
+
+  // Tags are workspace-scoped: drop tags that don't exist in the target.
+  const validTag = (tagId: ID) => data.tags[tagId]?.workspaceId === opts.workspaceId
+
+  for (const [oldId, t] of Object.entries(clip.records.topics)) {
+    const isRoot = clip.rootIds.includes(oldId)
+    const id = remap.get(oldId)!
+    topics[id] = {
+      ...t,
+      id,
+      workspaceId: opts.workspaceId,
+      parentId: isRoot ? opts.parentId : (remap.get(t.parentId!) ?? null),
+      order: isRoot ? order + clip.rootIds.indexOf(oldId) : t.order,
+      tagIds: t.tagIds.filter(validTag),
+      position: { x: t.position.x + dx, y: t.position.y + dy },
+      createdAt: now,
+      updatedAt: now,
+    }
+  }
+  const relationships = { ...data.relationships }
+  for (const r of Object.values(clip.records.relationships)) {
+    const id = newId("rl")
+    relationships[id] = {
+      ...r,
+      id,
+      workspaceId: opts.workspaceId,
+      sourceId: remap.get(r.sourceId)!,
+      targetId: remap.get(r.targetId)!,
+      createdAt: now,
+      updatedAt: now,
+    }
+  }
+  const notes = { ...data.notes }
+  for (const n of Object.values(clip.records.notes)) {
+    const id = newId("nt")
+    notes[id] = { ...n, id, topicId: remap.get(n.topicId)!, createdAt: now, updatedAt: now }
+  }
+  const attachments = { ...data.attachments }
+  for (const a of Object.values(clip.records.attachments)) {
+    const id = newId("at")
+    attachments[id] = { ...a, id, topicId: remap.get(a.topicId)!, createdAt: now }
+  }
+
+  const next = { ...data, topics, relationships, notes, attachments }
+  return {
+    data: { ...next, workspaces: touch(next, opts.workspaceId, now) },
+    rootIds: clip.rootIds.map((id) => remap.get(id)!),
+  }
+}
+
+/** Duplicates a topic subtree as the next sibling, placed below the original subtree. */
+export function duplicateTopic(data: KnowledgeData, id: ID, now = Date.now()) {
+  const t = data.topics[id]
+  if (!t) return { data, rootIds: [] as ID[] }
+  const clip = copyTopics(data, [id])
+  const subtree = Object.values(clip.records.topics)
+  const maxY = Math.max(...subtree.map((s) => s.position.y))
+  const anchor = findFreeSpot(Object.values(data.topics).filter((x) => x.workspaceId === t.workspaceId), {
+    x: t.position.x,
+    y: maxY + LAYOUT.rowGap,
+  })
+  const result = pasteTopics(data, clip, { workspaceId: t.workspaceId, parentId: t.parentId, anchor, afterId: id }, now)
+  const copy = result.rootIds[0]
+  if (copy) result.data.topics[copy] = { ...result.data.topics[copy], title: `${t.title} (copy)` }
+  return result
+}
+
+/**
+ * Moves a topic under a new parent (or to the root level). Rejects cycles.
+ * The moved subtree is repositioned next to its new parent.
+ */
+export function reparentTopic(
+  data: KnowledgeData,
+  id: ID,
+  newParentId: ID | null,
+  opts: { position?: Point; keepPosition?: boolean } = {},
+  now = Date.now()
+): KnowledgeData {
+  const t = data.topics[id]
+  if (!t || t.parentId === newParentId || !canReparent(data, id, newParentId)) return data
+  const parent = newParentId ? data.topics[newParentId] : undefined
+  if (newParentId && (!parent || parent.workspaceId !== t.workspaceId)) return data
+
+  const siblings = childrenOf(data, newParentId, t.workspaceId)
+  const order = siblings.length ? siblings[siblings.length - 1].order + 1 : 0
+
+  const subtree = [id, ...descendantIds(data, id)]
+  const ignore = new Set(subtree)
+  let target = opts.position ?? t.position
+  if (!opts.keepPosition && !opts.position && parent) {
+    const last = siblings[siblings.length - 1]
+    const start = last
+      ? { x: last.position.x, y: last.position.y + LAYOUT.rowGap }
+      : { x: parent.position.x + LAYOUT.columnGap, y: parent.position.y }
+    target = findFreeSpot(
+      Object.values(data.topics).filter((x) => x.workspaceId === t.workspaceId),
+      start,
+      ignore
+    )
+  }
+  const dx = target.x - t.position.x
+  const dy = target.y - t.position.y
+
+  const topics = { ...data.topics }
+  for (const sid of subtree) {
+    const s = topics[sid]
+    topics[sid] = { ...s, position: { x: s.position.x + dx, y: s.position.y + dy } }
+  }
+  topics[id] = { ...topics[id], parentId: newParentId, order, updatedAt: now }
+  if (parent?.collapsed) topics[parent.id] = { ...parent, collapsed: false }
+  return { ...data, topics, workspaces: touch(data, t.workspaceId, now) }
+}
+
+/** Moves a topic one step up or down among its siblings. */
+export function shiftOrder(data: KnowledgeData, id: ID, delta: -1 | 1, now = Date.now()) {
+  const t = data.topics[id]
+  if (!t) return data
+  const siblings = childrenOf(data, t.parentId, t.workspaceId)
+  const i = siblings.findIndex((s) => s.id === id)
+  const j = i + delta
+  if (i < 0 || j < 0 || j >= siblings.length) return data
+  const other = siblings[j]
+  const topics = { ...data.topics }
+  topics[id] = { ...t, order: other.order }
+  topics[other.id] = { ...other, order: t.order }
+  return { ...data, topics, workspaces: touch(data, t.workspaceId, now) }
+}
+
+/** Re-runs the tidy tree layout for one workspace. */
+export function tidyLayout(data: KnowledgeData, workspaceId: ID, now = Date.now()): KnowledgeData {
+  const list = Object.values(data.topics).filter((t) => t.workspaceId === workspaceId)
+  if (!list.length) return data
+  // Keep the first root roughly where it is so the camera doesn't jump.
+  const firstRoot = list.filter((t) => !t.parentId).sort((a, b) => a.order - b.order)[0]
+  const raw = layoutTree(list)
+  const dx = firstRoot ? firstRoot.position.x - raw[firstRoot.id].x : 0
+  const dy = firstRoot ? firstRoot.position.y - raw[firstRoot.id].y : 0
+  const topics = { ...data.topics }
+  for (const t of list) {
+    const p = raw[t.id]
+    if (p) topics[t.id] = { ...t, position: { x: p.x + dx, y: p.y + dy } }
+  }
+  return { ...data, topics, workspaces: touch(data, workspaceId, now) }
+}

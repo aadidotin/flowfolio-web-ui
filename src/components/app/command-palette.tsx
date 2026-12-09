@@ -33,7 +33,7 @@ const stripHtml = (html: string) => html.replace(/<[^>]+>/g, " ")
  * the item. Title/name matches (the first keyword) rank above matches in
  * descriptions, tags or notes.
  */
-function filterItems(_value: string, search: string, keywords: string[] = []) {
+export function filterItems(_value: string, search: string, keywords: string[] = []) {
   const terms = search.toLowerCase().split(/\s+/).filter(Boolean)
   if (terms.length === 0) return 1
   const [primary = "", ...rest] = keywords.map((k) => k.toLowerCase())

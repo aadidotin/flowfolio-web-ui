@@ -1,5 +1,6 @@
 import { create } from "zustand"
 
+import type { TopicClipboard } from "@/domain/topic-ops"
 import type { ID } from "@/domain/types"
 import type { SavedViewport } from "./ui-store"
 
@@ -14,19 +15,42 @@ interface CanvasState {
   activeTopicId: ID | null
   /** Viewport before the last programmatic jump, for "go back". */
   previousViewport: SavedViewport | null
+  /** Topic whose title is being edited inline; `isNew` cancels creation on Escape. */
+  editing: { topicId: ID; isNew: boolean } | null
+  /** Topic currently targeted by a drag-to-reparent. */
+  dropTargetId: ID | null
+  /** Topic whose quick-edit popover (description, icon, color) is open. */
+  detailsEditorId: ID | null
+  /** Topic awaiting a "Move to…" destination. */
+  movingTopicId: ID | null
+  hoveredTopicId: ID | null
 
   setSelection: (topicIds: ID[], edgeIds?: string[]) => void
   setActiveTopic: (id: ID | null) => void
   setPreviousViewport: (vp: SavedViewport | null) => void
   clearSelection: () => void
+  startEditing: (topicId: ID, isNew?: boolean) => void
+  stopEditing: () => void
+  setDropTarget: (id: ID | null) => void
+  openDetailsEditor: (id: ID | null) => void
+  setMovingTopic: (id: ID | null) => void
+  setHoveredTopic: (id: ID | null) => void
   reset: () => void
 }
+
+/** Copied topics survive workspace switches (paste across workspaces). */
+export const clipboard: { current: TopicClipboard | null } = { current: null }
 
 const initial = {
   selectedTopicIds: [] as ID[],
   selectedEdgeIds: [] as string[],
   activeTopicId: null as ID | null,
   previousViewport: null as SavedViewport | null,
+  editing: null as { topicId: ID; isNew: boolean } | null,
+  dropTargetId: null as ID | null,
+  detailsEditorId: null as ID | null,
+  movingTopicId: null as ID | null,
+  hoveredTopicId: null as ID | null,
 }
 
 export const useCanvasStore = create<CanvasState>()((set) => ({
@@ -42,6 +66,14 @@ export const useCanvasStore = create<CanvasState>()((set) => ({
     })),
   setActiveTopic: (activeTopicId) => set({ activeTopicId }),
   setPreviousViewport: (previousViewport) => set({ previousViewport }),
-  clearSelection: () => set({ selectedTopicIds: [], selectedEdgeIds: [], activeTopicId: null }),
+  clearSelection: () =>
+    set({ selectedTopicIds: [], selectedEdgeIds: [], activeTopicId: null }),
+  startEditing: (topicId, isNew = false) =>
+    set({ editing: { topicId, isNew } }),
+  stopEditing: () => set({ editing: null }),
+  setDropTarget: (dropTargetId) => set({ dropTargetId }),
+  openDetailsEditor: (detailsEditorId) => set({ detailsEditorId }),
+  setMovingTopic: (movingTopicId) => set({ movingTopicId }),
+  setHoveredTopic: (hoveredTopicId) => set({ hoveredTopicId }),
   reset: () => set(initial),
 }))

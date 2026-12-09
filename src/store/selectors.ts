@@ -17,7 +17,9 @@ export function useWorkspaceList() {
       active: [...active].sort((a, b) => b.updatedAt - a.updatedAt),
       recent: active.filter((w) => w.lastOpenedAt != null).sort(byRecent),
       starred: active.filter((w) => w.starred).sort(byRecent),
-      archived: all.filter((w) => w.archived).sort((a, b) => b.updatedAt - a.updatedAt),
+      archived: all
+        .filter((w) => w.archived)
+        .sort((a, b) => b.updatedAt - a.updatedAt),
     }
   }, [workspaces])
 }
@@ -29,7 +31,9 @@ export function useWorkspace(id: ID | undefined) {
 export function useWorkspaceTopics(workspaceId: ID | undefined): Topic[] {
   return useKnowledgeStore(
     useShallow((s) =>
-      workspaceId ? Object.values(s.topics).filter((t) => t.workspaceId === workspaceId) : []
+      workspaceId
+        ? Object.values(s.topics).filter((t) => t.workspaceId === workspaceId)
+        : []
     )
   )
 }
@@ -39,7 +43,8 @@ export function useTopicCounts() {
   const topics = useKnowledgeStore((s) => s.topics)
   return useMemo(() => {
     const counts: Record<ID, number> = {}
-    for (const t of Object.values(topics)) counts[t.workspaceId] = (counts[t.workspaceId] ?? 0) + 1
+    for (const t of Object.values(topics))
+      counts[t.workspaceId] = (counts[t.workspaceId] ?? 0) + 1
     return counts
   }, [topics])
 }
@@ -50,7 +55,10 @@ export function useRecentTopics(limit = 6) {
   return useMemo(
     () =>
       Object.values(topics)
-        .filter((t) => workspaces[t.workspaceId] && !workspaces[t.workspaceId].archived)
+        .filter(
+          (t) =>
+            workspaces[t.workspaceId] && !workspaces[t.workspaceId].archived
+        )
         .sort((a, b) => b.updatedAt - a.updatedAt)
         .slice(0, limit)
         .map((topic) => ({ topic, workspace: workspaces[topic.workspaceId] })),

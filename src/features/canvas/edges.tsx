@@ -16,12 +16,32 @@ import { useCanvasStore } from "@/store/canvas-store"
 import type { HierarchyFlowEdge, RelationshipFlowEdge } from "./graph"
 
 /** Parent → child connector: a subtle solid curve. */
-export const HierarchyEdge = memo(function HierarchyEdge(props: EdgeProps<HierarchyFlowEdge>) {
-  const { id, source, target, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition } = props
+export const HierarchyEdge = memo(function HierarchyEdge(
+  props: EdgeProps<HierarchyFlowEdge>
+) {
+  const {
+    id,
+    source,
+    target,
+    sourceX,
+    sourceY,
+    targetX,
+    targetY,
+    sourcePosition,
+    targetPosition,
+  } = props
   const highlighted = useCanvasStore(
-    (s) => s.selectedTopicIds.includes(source) || s.selectedTopicIds.includes(target)
+    (s) =>
+      s.selectedTopicIds.includes(source) || s.selectedTopicIds.includes(target)
   )
-  const [path] = getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition })
+  const [path] = getBezierPath({
+    sourceX,
+    sourceY,
+    targetX,
+    targetY,
+    sourcePosition,
+    targetPosition,
+  })
   return (
     <BaseEdge
       id={id}
@@ -40,7 +60,12 @@ type Rect = { x: number; y: number; w: number; h: number }
 /** Node bounds; falls back to a nominal card size for unmeasured nodes. */
 function rectOf(node: InternalNode): Rect {
   const { x, y } = node.internals.positionAbsolute
-  return { x, y, w: node.measured.width || LAYOUT.cardWidth, h: node.measured.height || 56 }
+  return {
+    x,
+    y,
+    w: node.measured.width || LAYOUT.cardWidth,
+    h: node.measured.height || 56,
+  }
 }
 
 /** Point where the line from `a`'s centre towards `b`'s centre leaves `a`. */
@@ -87,7 +112,11 @@ function relationshipPath(a: Rect, b: Rect) {
     const cx = Math.max(sx, tx) + bulge
     const path = `M${sx},${sy} C${cx},${sy} ${cx},${ty} ${tx},${ty}`
     // Midpoint of the cubic at t = 0.5.
-    return { path, labelX: 0.125 * sx + 0.75 * cx + 0.125 * tx, labelY: (sy + ty) / 2 }
+    return {
+      path,
+      labelX: 0.125 * sx + 0.75 * cx + 0.125 * tx,
+      labelY: (sy + ty) / 2,
+    }
   }
   const sp = intersection(a, b)
   const tp = intersection(b, a)
@@ -109,16 +138,22 @@ const DASH: Record<string, string | undefined> = {
 }
 
 /** Independent relationship: dashed, labelled, optionally directional. */
-export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<RelationshipFlowEdge>) {
+export const RelationshipEdge = memo(function RelationshipEdge(
+  props: EdgeProps<RelationshipFlowEdge>
+) {
   const { id, source, target, data, markerEnd, markerStart, selected } = props
   const sourceNode = useInternalNode(source)
   const targetNode = useInternalNode(target)
   const dimmed = useCanvasStore((s) => {
     if (s.selectedTopicIds.length === 0 || selected) return false
-    return !s.selectedTopicIds.includes(source) && !s.selectedTopicIds.includes(target)
+    return (
+      !s.selectedTopicIds.includes(source) &&
+      !s.selectedTopicIds.includes(target)
+    )
   })
   const emphasized = useCanvasStore(
-    (s) => s.selectedTopicIds.includes(source) || s.selectedTopicIds.includes(target)
+    (s) =>
+      s.selectedTopicIds.includes(source) || s.selectedTopicIds.includes(target)
   )
 
   if (!sourceNode || !targetNode || !data) return null
@@ -136,7 +171,11 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
         markerEnd={markerEnd}
         markerStart={markerStart}
         interactionWidth={16}
-        className={cn("relationship-edge", dimmed && "is-dimmed", (selected || emphasized) && "is-emphasized")}
+        className={cn(
+          "relationship-edge",
+          dimmed && "is-dimmed",
+          (selected || emphasized) && "is-emphasized"
+        )}
         style={{
           stroke: color,
           strokeDasharray: DASH[data.lineStyle],
@@ -151,7 +190,9 @@ export const RelationshipEdge = memo(function RelationshipEdge(props: EdgeProps<
               dimmed && "opacity-25",
               (selected || emphasized) && "border-foreground/20 text-foreground"
             )}
-            style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
+            style={{
+              transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+            }}
           >
             {data.label}
           </div>

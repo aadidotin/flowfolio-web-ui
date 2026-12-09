@@ -14,11 +14,14 @@ import {
   type OnNodeDrag,
   type XYPosition,
 } from "@xyflow/react"
+import { NetworkIcon, PlusIcon } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "react-router"
 import { useShallow } from "zustand/react/shallow"
 
+import { Button } from "@/components/ui/button"
 import { colorValue } from "@/domain/colors"
+import { canReparent } from "@/domain/topic-ops"
 import { LAYOUT } from "@/domain/layout"
 import type { ID } from "@/domain/types"
 import { useResolvedTheme } from "@/hooks/use-resolved-theme"
@@ -26,10 +29,14 @@ import { useCanvasStore } from "@/store/canvas-store"
 import { useKnowledgeStore } from "@/store/knowledge-store"
 import { useWorkspaceTopics } from "@/store/selectors"
 import { useUIStore } from "@/store/ui-store"
+import { CanvasContextMenu } from "./canvas-context-menu"
 import { CanvasToolbar, MAX_ZOOM, MIN_ZOOM } from "./canvas-toolbar"
 import { HierarchyEdge, RelationshipEdge } from "./edges"
 import { buildGraph, type CanvasEdge, type TopicFlowNode } from "./graph"
+import { MoveTopicDialog } from "./move-topic-dialog"
 import { TopicNode } from "./topic-node"
+import { useCanvasShortcuts } from "./use-canvas-shortcuts"
+import { useTopicCommands } from "./use-topic-commands"
 
 const nodeTypes: NodeTypes = { topic: TopicNode as NodeTypes[string] }
 const edgeTypes: EdgeTypes = {
@@ -38,13 +45,6 @@ const edgeTypes: EdgeTypes = {
 }
 
 const FIT_OPTIONS = { padding: 0.15, maxZoom: 1, duration: 300 }
-
-function isEditableTarget(target: EventTarget | null) {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || !!target.closest("input, textarea, select, [contenteditable='true']"))
-  )
-}
 
 export function WorkspaceCanvas({ workspaceId }: { workspaceId: ID }) {
   return (
@@ -56,12 +56,17 @@ export function WorkspaceCanvas({ workspaceId }: { workspaceId: ID }) {
 
 function CanvasInner({ workspaceId }: { workspaceId: ID }) {
   const rf = useReactFlow<TopicFlowNode, CanvasEdge>()
+  const commands = useTopicCommands(workspaceId)
   const theme = useResolvedTheme()
 
   // ---- Domain data -------------------------------------------------------
   const topics = useWorkspaceTopics(workspaceId)
   const relationships = useKnowledgeStore(
-    useShallow((s) => Object.values(s.relationships).filter((r) => r.workspaceId === workspaceId))
+    useShallow((s) =>
+      Object.values(s.relationships).filter(
+        (r) => r.workspaceId === workspaceId
+      )
+    )
   )
   const tags = useKnowledgeStore((s) => s.tags)
   const notes = useKnowledgeStore((s) => s.notes)
@@ -70,7 +75,8 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
 
   const noteCounts = useMemo(() => {
     const counts: Record<ID, number> = {}
-    for (const n of Object.values(notes)) counts[n.topicId] = (counts[n.topicId] ?? 0) + 1
+    for (const n of Object.values(notes))
+      counts[n.topicId] = (counts[n.topicId] ?? 0) + 1
     return counts
   }, [notes])
 
@@ -82,13 +88,14 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
   // ---- Canvas-only state ------------------------------------------------
   // Nodes are derived from the store; React Flow's transient changes
   // (measured size, in-flight drag positions, selection) are layered on top.
-  const [measured, setMeasured] = useState<Record<ID, { width: number; height: number }>>({})
+  const [measured, setMeasured] = useState<
+    Record<ID, { width: number; height: number }>
+  >({})
   const [dragPositions, setDragPositions] = useState<Record<ID, XYPosition>>({})
   const selectedTopicIds = useCanvasStore((s) => s.selectedTopicIds)
   const selectedEdgeIds = useCanvasStore((s) => s.selectedEdgeIds)
   const setSelection = useCanvasStore((s) => s.setSelection)
   const setActiveTopic = useCanvasStore((s) => s.setActiveTopic)
-  const clearSelection = useCanvasStore((s) => s.clearSelection)
   const setPreviousViewport = useCanvasStore((s) => s.setPreviousViewport)
 
   const nodes = useMemo(() => {
@@ -103,7 +110,9 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
 
   const edges = useMemo(() => {
     const selected = new Set(selectedEdgeIds)
-    return graph.edges.map((e) => (selected.has(e.id) ? { ...e, selected: true } : e))
+    return graph.edges.map((e) =>
+      selected.has(e.id) ? { ...e, selected: true } : e
+    )
   }, [graph.edges, selectedEdgeIds])
 
   const onNodesChange = useCallback(
@@ -117,11 +126,14 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
         else if (c.type === "select") select[c.id] = c.selected
       }
       if (Object.keys(sizes).length) setMeasured((m) => ({ ...m, ...sizes }))
-      if (Object.keys(moves).length) setDragPositions((p) => ({ ...p, ...moves }))
+      if (Object.keys(moves).length)
+        setDragPositions((p) => ({ ...p, ...moves }))
       if (Object.keys(select).length) {
-        const { selectedTopicIds: current, selectedEdgeIds: edgeIds } = useCanvasStore.getState()
+        const { selectedTopicIds: current, selectedEdgeIds: edgeIds } =
+          useCanvasStore.getState()
         const next = current.filter((id) => select[id] !== false)
-        for (const [id, on] of Object.entries(select)) if (on && !next.includes(id)) next.push(id)
+        for (const [id, on] of Object.entries(select))
+          if (on && !next.includes(id)) next.push(id)
         setSelection(next, edgeIds)
       }
     },
@@ -132,7 +144,8 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
     (changes: EdgeChangeset<CanvasEdge>) => {
       const select = changes.getByType("select")
       if (!select.length) return
-      const { selectedTopicIds: topicIds, selectedEdgeIds: current } = useCanvasStore.getState()
+      const { selectedTopicIds: topicIds, selectedEdgeIds: current } =
+        useCanvasStore.getState()
       const next = new Set(current)
       for (const c of select) {
         if (c.selected) next.add(c.id)
@@ -143,16 +156,60 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
     [setSelection]
   )
 
+  // Dragging a single card onto another card makes it a subtopic.
+  const setDropTarget = useCanvasStore((s) => s.setDropTarget)
+  const findDropTarget = useCallback(
+    (node: TopicFlowNode): ID | null => {
+      const data = useKnowledgeStore.getState()
+      const candidates = rf
+        .getIntersectingNodes(node)
+        .filter((n) => n.id !== node.id && canReparent(data, node.id, n.id))
+      if (!candidates.length) return null
+      // Prefer the card under the dragged card's centre.
+      const cx =
+        node.position.x + (node.measured?.width ?? LAYOUT.cardWidth) / 2
+      const cy = node.position.y + (node.measured?.height ?? 56) / 2
+      const under = candidates.find((n) => {
+        const w = n.measured?.width ?? LAYOUT.cardWidth
+        const h = n.measured?.height ?? 56
+        return (
+          cx >= n.position.x &&
+          cx <= n.position.x + w &&
+          cy >= n.position.y &&
+          cy <= n.position.y + h
+        )
+      })
+      const target = under ?? null
+      if (target && data.topics[node.id]?.parentId === target.id) return null
+      return target?.id ?? null
+    },
+    [rf]
+  )
+
+  const onNodeDrag: OnNodeDrag<TopicFlowNode> = useCallback(
+    (_event, node, dragged) => {
+      const next = dragged.length === 1 ? findDropTarget(node) : null
+      if (useCanvasStore.getState().dropTargetId !== next) setDropTarget(next)
+    },
+    [findDropTarget, setDropTarget]
+  )
+
   const onNodeDragStop: OnNodeDrag<TopicFlowNode> = useCallback(
-    (_event, _node, dragged) => {
-      moveTopics(Object.fromEntries(dragged.map((n) => [n.id, n.position])))
+    (_event, node, dragged) => {
+      const dropTarget = dragged.length === 1 ? findDropTarget(node) : null
+      setDropTarget(null)
+      if (dropTarget) {
+        commands.moveTo(node.id, dropTarget)
+      } else {
+        moveTopics(Object.fromEntries(dragged.map((n) => [n.id, n.position])))
+      }
       setDragPositions((p) => {
         const next = { ...p }
         for (const n of dragged) delete next[n.id]
         return next
       })
     },
-    [moveTopics]
+    [moveTopics, findDropTarget, setDropTarget, commands]
   )
 
   // ---- Viewport ----------------------------------------------------------
@@ -164,7 +221,11 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
 
   // Decide the initial camera once, on mount.
   const [initialCamera] = useState(() =>
-    focusTopicId ? ("focus" as const) : savedViewport ? ("saved" as const) : ("fit" as const)
+    focusTopicId
+      ? ("focus" as const)
+      : savedViewport
+        ? ("saved" as const)
+        : ("fit" as const)
   )
 
   const fitView = useCallback(() => {
@@ -204,75 +265,101 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
       },
       { replace: true }
     )
-  }, [focusTopicId, workspaceId, rf, setCollapsed, setSelection, setActiveTopic, setPreviousViewport, setParams])
+  }, [
+    focusTopicId,
+    workspaceId,
+    rf,
+    setCollapsed,
+    setSelection,
+    setActiveTopic,
+    setPreviousViewport,
+    setParams,
+  ])
 
-  // ---- Keyboard ------------------------------------------------------------
-  const wrapperRef = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (isEditableTarget(e.target) || e.metaKey || e.ctrlKey || e.altKey) return
-      // Ignore keys while a dialog/menu is open.
-      if (document.querySelector("[role='dialog'], [role='menu']")) return
-      if (e.shiftKey && e.code === "Digit1") {
-        e.preventDefault()
-        fitView()
-      } else if (e.key === "=" || e.key === "+") {
-        void rf.zoomIn({ duration: 150 })
-      } else if (e.key === "-" || e.key === "_") {
-        void rf.zoomOut({ duration: 150 })
-      } else if (e.key === "Escape") {
-        clearSelection()
-      }
-    }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [rf, fitView, clearSelection])
+  useCanvasShortcuts(commands, fitView)
 
-  const minimapNeutral = theme === "dark" ? "oklch(0.45 0 0)" : "oklch(0.82 0 0)"
+  const minimapNeutral =
+    theme === "dark" ? "oklch(0.45 0 0)" : "oklch(0.82 0 0)"
 
   return (
-    <div ref={wrapperRef} className="workspace-canvas absolute inset-0">
-      <ReactFlow<TopicFlowNode, CanvasEdge>
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={nodeTypes}
-        edgeTypes={edgeTypes}
-        onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
-        onNodeDragStop={onNodeDragStop}
-        onNodeClick={(_e, node) => setActiveTopic(node.id)}
-        onMoveEnd={(_e, viewport) => saveViewport(workspaceId, viewport)}
-        defaultViewport={initialCamera === "saved" ? savedViewport : undefined}
-        fitView={initialCamera === "fit"}
-        fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
-        minZoom={MIN_ZOOM}
-        maxZoom={MAX_ZOOM}
-        forceColorMode={theme}
-        panOnDrag
-        selectionKeyCode="Shift"
-        multiSelectionKeyCode={["Meta", "Control", "Shift"]}
-        deleteKeyCode={null}
-        nodesConnectable={false}
-        zoomOnDoubleClick={false}
-        nodeDragThreshold={2}
-        elevateNodesOnSelect
-        onlyRenderVisibleElements
-        aria-label="Topic map"
-      >
-        <Background variant={BackgroundVariant.Dots} gap={20} size={1.3} />
-        <CanvasToolbar onFitView={fitView} />
-        {showMinimap && (
-          <MiniMap<TopicFlowNode>
-            position="bottom-right"
-            pannable
-            zoomable
-            nodeBorderRadius={8}
-            nodeColor={(n) => (n.data.topic.color ? colorValue(n.data.topic.color) : minimapNeutral)}
-            ariaLabel="Minimap"
-            className="m-3! overflow-hidden rounded-lg border shadow-sm"
+    <CanvasContextMenu commands={commands} onFitView={fitView}>
+      <div className="workspace-canvas absolute inset-0">
+        <ReactFlow<TopicFlowNode, CanvasEdge>
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          onNodeDrag={onNodeDrag}
+          onNodeDragStop={onNodeDragStop}
+          onNodeClick={(_e, node) => setActiveTopic(node.id)}
+          onMoveEnd={(_e, viewport) => saveViewport(workspaceId, viewport)}
+          defaultViewport={
+            initialCamera === "saved" ? savedViewport : undefined
+          }
+          fitView={initialCamera === "fit"}
+          fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
+          minZoom={MIN_ZOOM}
+          maxZoom={MAX_ZOOM}
+          forceColorMode={theme}
+          panOnDrag
+          selectionKeyCode="Shift"
+          multiSelectionKeyCode={["Meta", "Control", "Shift"]}
+          deleteKeyCode={null}
+          nodesConnectable={false}
+          zoomOnDoubleClick={false}
+          nodeDragThreshold={2}
+          elevateNodesOnSelect
+          disableKeyboardA11y
+          onlyRenderVisibleElements
+          aria-label="Topic map"
+        >
+          <Background variant={BackgroundVariant.Dots} gap={20} size={1.3} />
+          <CanvasToolbar
+            onFitView={fitView}
+            onAddTopic={() => commands.createIndependent()}
+            onTidy={commands.tidy}
           />
+          {showMinimap && (
+            <MiniMap<TopicFlowNode>
+              position="bottom-right"
+              pannable
+              zoomable
+              nodeBorderRadius={8}
+              nodeColor={(n) =>
+                n.data.topic.color
+                  ? colorValue(n.data.topic.color)
+                  : minimapNeutral
+              }
+              ariaLabel="Minimap"
+              className="m-3! overflow-hidden rounded-lg border shadow-sm"
+            />
+          )}
+        </ReactFlow>
+        {topics.length === 0 && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
+            <div className="pointer-events-auto max-w-xs rounded-xl border bg-card p-6 text-center shadow-sm">
+              <div className="mx-auto mb-3 flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <NetworkIcon className="size-5" />
+              </div>
+              <h2 className="text-sm font-medium">This map is empty</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Add your first topic, then press Tab to add subtopics or Enter
+                for siblings. Right-click anywhere for more options.
+              </p>
+              <Button
+                size="sm"
+                className="mt-4"
+                onClick={() => commands.createIndependent()}
+              >
+                <PlusIcon /> Add topic
+              </Button>
+            </div>
+          </div>
         )}
-      </ReactFlow>
-    </div>
+        <MoveTopicDialog workspaceId={workspaceId} commands={commands} />
+      </div>
+    </CanvasContextMenu>
   )
 }

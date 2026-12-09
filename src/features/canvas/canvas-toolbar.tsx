@@ -1,10 +1,22 @@
 import { Panel, useReactFlow, useViewport } from "@xyflow/react"
-import { MapIcon, MaximizeIcon, MinusIcon, PlusIcon, Undo2Icon } from "lucide-react"
+import {
+  LayoutGridIcon,
+  MapIcon,
+  MaximizeIcon,
+  MinusIcon,
+  PlusIcon,
+  SquarePlusIcon,
+  Undo2Icon,
+} from "lucide-react"
 import type { ReactNode } from "react"
 import { cn } from "cn"
 
 import { Separator } from "@/components/ui/separator"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { useCanvasStore } from "@/store/canvas-store"
 import { useUIStore } from "@/store/ui-store"
 
@@ -51,7 +63,15 @@ function ToolButton({
   )
 }
 
-export function CanvasToolbar({ onFitView }: { onFitView: () => void }) {
+export function CanvasToolbar({
+  onFitView,
+  onAddTopic,
+  onTidy,
+}: {
+  onFitView: () => void
+  onAddTopic: () => void
+  onTidy: () => void
+}) {
   const { zoomIn, zoomOut, zoomTo, setViewport } = useReactFlow()
   const { zoom } = useViewport()
   const showMinimap = useUIStore((s) => s.showMinimap)
@@ -66,7 +86,19 @@ export function CanvasToolbar({ onFitView }: { onFitView: () => void }) {
         aria-label="Canvas controls"
         className="flex items-center gap-0.5 rounded-lg border bg-background/95 p-1 shadow-sm backdrop-blur"
       >
-        <ToolButton label="Zoom out" shortcut="−" disabled={zoom <= MIN_ZOOM + 0.001} onClick={() => zoomOut({ duration: 200 })}>
+        <ToolButton label="Add topic" shortcut="N" onClick={onAddTopic}>
+          <SquarePlusIcon />
+        </ToolButton>
+        <ToolButton label="Tidy layout" onClick={onTidy}>
+          <LayoutGridIcon />
+        </ToolButton>
+        <Separator orientation="vertical" className="mx-0.5 h-4!" />
+        <ToolButton
+          label="Zoom out"
+          shortcut="−"
+          disabled={zoom <= MIN_ZOOM + 0.001}
+          onClick={() => zoomOut({ duration: 200 })}
+        >
           <MinusIcon />
         </ToolButton>
         <Tooltip>
@@ -82,7 +114,12 @@ export function CanvasToolbar({ onFitView }: { onFitView: () => void }) {
           </TooltipTrigger>
           <TooltipContent side="top">Reset to 100%</TooltipContent>
         </Tooltip>
-        <ToolButton label="Zoom in" shortcut="+" disabled={zoom >= MAX_ZOOM - 0.001} onClick={() => zoomIn({ duration: 200 })}>
+        <ToolButton
+          label="Zoom in"
+          shortcut="+"
+          disabled={zoom >= MAX_ZOOM - 0.001}
+          onClick={() => zoomIn({ duration: 200 })}
+        >
           <PlusIcon />
         </ToolButton>
         <Separator orientation="vertical" className="mx-0.5 h-4!" />
@@ -100,7 +137,11 @@ export function CanvasToolbar({ onFitView }: { onFitView: () => void }) {
         >
           <Undo2Icon />
         </ToolButton>
-        <ToolButton label={showMinimap ? "Hide minimap" : "Show minimap"} active={showMinimap} onClick={toggleMinimap}>
+        <ToolButton
+          label={showMinimap ? "Hide minimap" : "Show minimap"}
+          active={showMinimap}
+          onClick={toggleMinimap}
+        >
           <MapIcon />
         </ToolButton>
       </div>
