@@ -1,0 +1,335 @@
+import Highlight from "@tiptap/extension-highlight"
+import Placeholder from "@tiptap/extension-placeholder"
+import TaskItem from "@tiptap/extension-task-item"
+import TaskList from "@tiptap/extension-task-list"
+import {
+  EditorContent,
+  useEditor,
+  useEditorState,
+  type Editor,
+} from "@tiptap/react"
+import StarterKit from "@tiptap/starter-kit"
+import {
+  BoldIcon,
+  CodeXmlIcon,
+  HighlighterIcon,
+  ItalicIcon,
+  Heading2Icon,
+  LinkIcon,
+  ListChecksIcon,
+  ListIcon,
+  ListOrderedIcon,
+  QuoteIcon,
+  UnlinkIcon,
+} from "lucide-react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
+import { cn } from "cn"
+
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
+import { MOD_KEY } from "@/components/app/app-sidebar"
+
+const SAVE_DELAY = 350
+
+/**
+ * Rich-text editor for a single note. Content is HTML; changes are saved
+ * (debounced) through `onChange`, and flushed when the editor unmounts.
+ */
+export function NoteEditor({
+  content,
+  onChange,
+  placeholder = "Write something…",
+  autoFocus = false,
+}: {
+  content: string
+  onChange: (html: string) => void
+  placeholder?: string
+  autoFocus?: boolean
+}) {
+  const timer = useRef<number | undefined>(undefined)
+  const pending = useRef<string | null>(null)
+  const lastSaved = useRef(content)
+  const onChangeRef = useRef(onChange)
+  useEffect(() => {
+    onChangeRef.current = onChange
+  })
+
+  const flush = () => {
+    window.clearTimeout(timer.current)
+    if (pending.current !== null && pending.current !== lastSaved.current) {
+      lastSaved.current = pending.current
+      onChangeRef.current(pending.current)
+    }
+    pending.current = null
+  }
+  const flushRef = useRef(flush)
+  useEffect(() => {
+    flushRef.current = flush
+  })
+
+  const editor = useEditor({
+    extensions: [
+      StarterKit.configure({
+        heading: { levels: [1, 2, 3] },
+        link: { openOnClick: false, autolink: true, defaultProtocol: "https" },
+      }),
+      Highlight,
+      TaskList,
+      TaskItem.configure({ nested: true }),
+      Placeholder.configure({ placeholder }),
+    ],
+    content,
+    autofocus: autoFocus ? "end" : false,
+    editorProps: {
+      attributes: { class: "note-content", "aria-label": "Note content" },
+    },
+    onUpdate: ({ editor }) => {
+      pending.current = editor.isEmpty ? "" : editor.getHTML()
+      window.clearTimeout(timer.current)
+      timer.current = window.setTimeout(() => flushRef.current(), SAVE_DELAY)
+    },
+    onBlur: () => flushRef.current(),
+  })
+
+  // Flush unsaved changes when the editor goes away.
+  useEffect(() => () => flushRef.current(), [])
+
+  // Content changed elsewhere (e.g. undo): load it unless the user is typing.
+  useEffect(() => {
+    if (!editor || content === lastSaved.current || editor.isFocused) return
+    lastSaved.current = content
+    editor.commands.setContent(content, { emitUpdate: false })
+  }, [content, editor])
+
+  if (!editor) return null
+  return (
+    <div className="group/editor flex flex-col">
+      <Toolbar editor={editor} />
+      <EditorContent editor={editor} />
+    </div>
+  )
+}
+
+function ToolButton({
+  label,
+  shortcut,
+  active,
+  onClick,
+  children,
+}: {
+  label: string
+  shortcut?: string
+  active?: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label={label}
+          aria-pressed={active}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={onClick}
+          className={cn(
+            "flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground [&_svg]:size-3.5",
+            active && "bg-muted text-foreground"
+          )}
+        >
+          {children}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom">
+        {label}
+        {shortcut && <span className="ml-1.5 opacity-60">{shortcut}</span>}
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
+function Toolbar({ editor }: { editor: Editor }) {
+  const s = useEditorState({
+    editor,
+    selector: ({ editor: e }) => ({
+      bold: e.isActive("bold"),
+      italic: e.isActive("italic"),
+      highlight: e.isActive("highlight"),
+      h2: e.isActive("heading", { level: 2 }),
+      bullet: e.isActive("bulletList"),
+      ordered: e.isActive("orderedList"),
+      task: e.isActive("taskList"),
+      quote: e.isActive("blockquote"),
+      codeBlock: e.isActive("codeBlock"),
+      link: e.isActive("link"),
+      href: (e.getAttributes("link").href as string | undefined) ?? "",
+    }),
+  })
+  const [linkOpen, setLinkOpen] = useState(false)
+  const chain = () => editor.chain().focus()
+  const mod = MOD_KEY === "⌘" ? "⌘" : "Ctrl+"
+
+  return (
+    // Only the note being edited shows its toolbar (focus stays inside the
+    // card while using it, since buttons don't take focus).
+    <div className="sticky top-0 z-10 -mx-1 mb-1 hidden flex-col bg-card/95 backdrop-blur group-focus-within/note:flex">
+      <div
+        role="toolbar"
+        aria-label="Formatting"
+        className="flex flex-wrap items-center gap-0.5 border-b pb-1"
+      >
+        <ToolButton
+          label="Heading"
+          shortcut="## "
+          active={s.h2}
+          onClick={() => chain().toggleHeading({ level: 2 }).run()}
+        >
+          <Heading2Icon />
+        </ToolButton>
+        <span className="mx-0.5 h-4 w-px bg-border" />
+        <ToolButton
+          label="Bold"
+          shortcut={`${mod}B`}
+          active={s.bold}
+          onClick={() => chain().toggleBold().run()}
+        >
+          <BoldIcon />
+        </ToolButton>
+        <ToolButton
+          label="Italic"
+          shortcut={`${mod}I`}
+          active={s.italic}
+          onClick={() => chain().toggleItalic().run()}
+        >
+          <ItalicIcon />
+        </ToolButton>
+        <ToolButton
+          label="Highlight"
+          active={s.highlight}
+          onClick={() => chain().toggleHighlight().run()}
+        >
+          <HighlighterIcon />
+        </ToolButton>
+        <ToolButton
+          label={s.link ? "Edit link" : "Link"}
+          active={s.link || linkOpen}
+          onClick={() => setLinkOpen((o) => !o)}
+        >
+          <LinkIcon />
+        </ToolButton>
+        <span className="mx-0.5 h-4 w-px bg-border" />
+        <ToolButton
+          label="Bulleted list"
+          active={s.bullet}
+          onClick={() => chain().toggleBulletList().run()}
+        >
+          <ListIcon />
+        </ToolButton>
+        <ToolButton
+          label="Numbered list"
+          active={s.ordered}
+          onClick={() => chain().toggleOrderedList().run()}
+        >
+          <ListOrderedIcon />
+        </ToolButton>
+        <ToolButton
+          label="Checklist"
+          active={s.task}
+          onClick={() => chain().toggleTaskList().run()}
+        >
+          <ListChecksIcon />
+        </ToolButton>
+        <ToolButton
+          label="Quote"
+          active={s.quote}
+          onClick={() => chain().toggleBlockquote().run()}
+        >
+          <QuoteIcon />
+        </ToolButton>
+        <ToolButton
+          label="Code block"
+          active={s.codeBlock}
+          onClick={() => chain().toggleCodeBlock().run()}
+        >
+          <CodeXmlIcon />
+        </ToolButton>
+      </div>
+      {linkOpen && (
+        <LinkInput
+          key={s.href}
+          initial={s.href}
+          hasLink={s.link}
+          onApply={(href) => {
+            if (href) chain().extendMarkRange("link").setLink({ href }).run()
+            else chain().extendMarkRange("link").unsetLink().run()
+            setLinkOpen(false)
+          }}
+          onCancel={() => {
+            setLinkOpen(false)
+            editor.commands.focus()
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+function LinkInput({
+  initial,
+  hasLink,
+  onApply,
+  onCancel,
+}: {
+  initial: string
+  hasLink: boolean
+  onApply: (href: string) => void
+  onCancel: () => void
+}) {
+  const [value, setValue] = useState(initial)
+  const normalize = (v: string) => {
+    const t = v.trim()
+    if (!t) return ""
+    return /^[a-z][a-z0-9+.-]*:/i.test(t) ? t : `https://${t}`
+  }
+  return (
+    <div className="flex items-center gap-1 border-b py-1">
+      <input
+        autoFocus
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => {
+          e.stopPropagation()
+          if (e.key === "Enter") {
+            e.preventDefault()
+            onApply(normalize(value))
+          }
+          if (e.key === "Escape") onCancel()
+        }}
+        placeholder="Paste or type a link"
+        aria-label="Link URL"
+        className="h-7 min-w-0 flex-1 rounded-md border bg-transparent px-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+      />
+      <button
+        type="button"
+        onClick={() => onApply(normalize(value))}
+        className="h-7 rounded-md bg-primary px-2 text-xs font-medium text-primary-foreground"
+      >
+        Apply
+      </button>
+      {hasLink && (
+        <button
+          type="button"
+          aria-label="Remove link"
+          title="Remove link"
+          onClick={() => onApply("")}
+          className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
+        >
+          <UnlinkIcon className="size-3.5" />
+        </button>
+      )}
+    </div>
+  )
+}

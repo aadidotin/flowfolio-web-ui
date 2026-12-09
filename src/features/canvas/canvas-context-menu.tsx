@@ -15,6 +15,7 @@ import {
   PaletteIcon,
   PencilIcon,
   PlusIcon,
+  PanelRightIcon,
   SearchIcon,
   ArrowRightLeftIcon,
   SplineIcon,
@@ -238,6 +239,10 @@ function TopicItems({
       >
         <PencilIcon /> Edit topic
         <ContextMenuShortcut>E</ContextMenuShortcut>
+      </ContextMenuItem>
+      <ContextMenuItem onSelect={() => commands.openDetails(topicId, "notes")}>
+        <PanelRightIcon /> Open notes & details
+        <ContextMenuShortcut>I</ContextMenuShortcut>
       </ContextMenuItem>
       <ContextMenuItem onSelect={() => commands.edit(topicId)}>
         <TypeIcon /> Rename

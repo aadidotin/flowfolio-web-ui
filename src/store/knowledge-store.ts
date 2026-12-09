@@ -9,6 +9,7 @@ import {
   removeWorkspace,
 } from "@/domain/operations"
 import { createSeedData } from "@/domain/seed"
+import * as content from "@/domain/content-ops"
 import * as rel from "@/domain/relationship-ops"
 import * as ops from "@/domain/topic-ops"
 import type { ID, KnowledgeData, Point, Workspace } from "@/domain/types"
@@ -46,6 +47,8 @@ interface KnowledgeActions {
   ) => void
   shiftTopicOrder: (id: ID, delta: -1 | 1) => void
   tidyLayout: (workspaceId: ID) => void
+  /** Moves a topic to `index` among the children of `parentId`. */
+  reorderTopic: (id: ID, parentId: ID | null, index: number) => void
 
   addRelationship: (
     input: rel.AddRelationshipInput
@@ -56,6 +59,16 @@ interface KnowledgeActions {
     removed: ops.RemovedRecords
     count: number
   }
+
+  addNote: (topicId: ID, input?: { title?: string; content?: string }) => ID
+  updateNote: (id: ID, patch: { title?: string; content?: string }) => void
+  deleteNote: (id: ID) => ops.RemovedRecords
+  addAttachment: (topicId: ID, input: content.AttachmentInput) => ID
+  updateAttachment: (id: ID, patch: Partial<content.AttachmentInput>) => void
+  deleteAttachment: (id: ID) => ops.RemovedRecords
+  /** Adds a tag (by name, created if new) to a topic. */
+  addTagToTopic: (topicId: ID, name: string) => void
+  setTopicTag: (topicId: ID, tagId: ID, on: boolean) => void
 }
 
 export type KnowledgeState = KnowledgeData & KnowledgeActions
@@ -219,6 +232,8 @@ export const useKnowledgeStore = create<KnowledgeState>()(
         set((s) => ops.shiftOrder(pickData(s), id, delta)),
       tidyLayout: (workspaceId) =>
         set((s) => ops.tidyLayout(pickData(s), workspaceId)),
+      reorderTopic: (id, parentId, index) =>
+        set((s) => ops.reorderTopic(pickData(s), id, parentId, index)),
 
       addRelationship: (input) => {
         const result = rel.addRelationship(pickData(get()), input)
@@ -234,6 +249,40 @@ export const useKnowledgeStore = create<KnowledgeState>()(
         set(result.data)
         return { removed: result.removed, count: result.count }
       },
+
+      addNote: (topicId, input) => {
+        const result = content.addNote(pickData(get()), topicId, input)
+        set(result.data)
+        return result.id
+      },
+      updateNote: (id, patch) =>
+        set((s) => content.updateNote(pickData(s), id, patch)),
+      deleteNote: (id) => {
+        const result = content.deleteNote(pickData(get()), id)
+        set(result.data)
+        return result.removed
+      },
+      addAttachment: (topicId, input) => {
+        const result = content.addAttachment(pickData(get()), topicId, input)
+        set(result.data)
+        return result.id
+      },
+      updateAttachment: (id, patch) =>
+        set((s) => content.updateAttachment(pickData(s), id, patch)),
+      deleteAttachment: (id) => {
+        const result = content.deleteAttachment(pickData(get()), id)
+        set(result.data)
+        return result.removed
+      },
+      addTagToTopic: (topicId, name) => {
+        const data = pickData(get())
+        const topic = data.topics[topicId]
+        if (!topic || !name.trim()) return
+        const tag = content.ensureTag(data, topic.workspaceId, name)
+        set(content.setTopicTag(tag.data, topicId, tag.id, true))
+      },
+      setTopicTag: (topicId, tagId, on) =>
+        set((s) => content.setTopicTag(pickData(s), topicId, tagId, on)),
     }),
     {
       name: "lattice:knowledge",

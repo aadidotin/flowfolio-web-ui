@@ -1,4 +1,10 @@
-import { CheckIcon, CopyIcon, GlobeIcon, LockIcon, Share2Icon } from "lucide-react"
+import {
+  CheckIcon,
+  CopyIcon,
+  GlobeIcon,
+  LockIcon,
+  Share2Icon,
+} from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 
@@ -6,7 +12,11 @@ import { MOCK_USER } from "@/components/app/app-sidebar"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 import type { Workspace } from "@/domain/types"
 
 /** UI-only sharing panel. No link is actually created. */
@@ -36,7 +46,9 @@ export function SharePopover({ workspace }: { workspace: Workspace }) {
       <PopoverContent align="end" className="w-80 gap-4">
         <div>
           <h3 className="text-sm font-medium">Share “{workspace.name}”</h3>
-          <p className="text-xs text-muted-foreground">Sharing is a preview in this prototype.</p>
+          <p className="text-xs text-muted-foreground">
+            Sharing is a preview in this prototype.
+          </p>
         </div>
 
         <form
@@ -68,7 +80,9 @@ export function SharePopover({ workspace }: { workspace: Workspace }) {
           </Avatar>
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm">{MOCK_USER.name} (you)</div>
-            <div className="truncate text-xs text-muted-foreground">{MOCK_USER.email}</div>
+            <div className="truncate text-xs text-muted-foreground">
+              {MOCK_USER.email}
+            </div>
           </div>
           <span className="text-xs text-muted-foreground">Owner</span>
         </div>
@@ -76,11 +90,17 @@ export function SharePopover({ workspace }: { workspace: Workspace }) {
         <div className="flex flex-col gap-2 border-t pt-3">
           <label className="flex items-center gap-2.5 text-sm">
             <span className="flex size-7 items-center justify-center rounded-md bg-muted text-muted-foreground">
-              {access === "link" ? <GlobeIcon className="size-3.5" /> : <LockIcon className="size-3.5" />}
+              {access === "link" ? (
+                <GlobeIcon className="size-3.5" />
+              ) : (
+                <LockIcon className="size-3.5" />
+              )}
             </span>
             <select
               value={access}
-              onChange={(e) => setAccess(e.target.value as "restricted" | "link")}
+              onChange={(e) =>
+                setAccess(e.target.value as "restricted" | "link")
+              }
               className="flex-1 rounded-md bg-transparent py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
               aria-label="General access"
             >
@@ -89,8 +109,18 @@ export function SharePopover({ workspace }: { workspace: Workspace }) {
             </select>
           </label>
           <div className="flex gap-2">
-            <Input readOnly value={url} className="text-xs text-muted-foreground" aria-label="Share link" />
-            <Button variant="secondary" size="icon" onClick={copy} aria-label="Copy link">
+            <Input
+              readOnly
+              value={url}
+              className="text-xs text-muted-foreground"
+              aria-label="Share link"
+            />
+            <Button
+              variant="secondary"
+              size="icon"
+              onClick={copy}
+              aria-label="Copy link"
+            >
               {copied ? <CheckIcon /> : <CopyIcon />}
             </Button>
           </div>

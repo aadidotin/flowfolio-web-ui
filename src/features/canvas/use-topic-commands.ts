@@ -19,7 +19,7 @@ import type {
 } from "@/domain/types"
 import { clipboard, useCanvasStore } from "@/store/canvas-store"
 import { useKnowledgeStore } from "@/store/knowledge-store"
-import { useUIStore } from "@/store/ui-store"
+import { useUIStore, type DetailsTab } from "@/store/ui-store"
 
 const data = (): KnowledgeData => useKnowledgeStore.getState()
 const canvas = () => useCanvasStore.getState()
@@ -97,6 +97,40 @@ export function useTopicCommands(workspaceId: ID) {
 
     const commands = {
       reveal,
+
+      /**
+       * Selects a topic and brings it into view, expanding any collapsed
+       * ancestors. Optionally opens the details panel.
+       */
+      focusTopic(id: ID, opts: { openDetails?: boolean } = {}) {
+        const d = data()
+        const t = d.topics[id]
+        if (!t) return
+        const collapsed: ID[] = []
+        for (let p = t.parentId; p; p = d.topics[p]?.parentId ?? null)
+          if (d.topics[p]?.collapsed) collapsed.push(p)
+        if (collapsed.length) store().setCollapsed(collapsed, false)
+        canvas().setSelection([id])
+        canvas().setActiveTopic(id)
+        if (opts.openDetails) useUIStore.getState().setDetailsPanelOpen(true)
+        requestAnimationFrame(() => reveal(id))
+      },
+
+      openDetails(id: ID, tab?: DetailsTab) {
+        canvas().setSelection([id])
+        canvas().setActiveTopic(id)
+        useUIStore.getState().setDetailsPanelOpen(true)
+        if (tab) useUIStore.getState().setDetailsTab(tab)
+      },
+
+      /** Adds a subtopic without entering inline editing (panel, outline). */
+      addChildQuietly(parentId: ID, title: string) {
+        return store().addTopic({ workspaceId, parentId, title })
+      },
+
+      reorder(id: ID, parentId: ID | null, index: number) {
+        store().reorderTopic(id, parentId, index)
+      },
 
       createChild(parentId: ID) {
         const id = store().addTopic({ workspaceId, parentId })

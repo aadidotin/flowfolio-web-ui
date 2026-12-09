@@ -7,7 +7,6 @@ import {
   BackgroundVariant,
   MiniMap,
   ReactFlow,
-  ReactFlowProvider,
   useReactFlow,
   type EdgeChangeset,
   type EdgeTypes,
@@ -35,7 +34,6 @@ import { CanvasContextMenu } from "./canvas-context-menu"
 import { CanvasToolbar, MAX_ZOOM, MIN_ZOOM } from "./canvas-toolbar"
 import { HierarchyEdge, RelationshipEdge } from "./edges"
 import { buildGraph, type CanvasEdge, type TopicFlowNode } from "./graph"
-import { ConnectTopicDialog, MoveTopicDialog } from "./topic-dialogs"
 import { TopicNode } from "./topic-node"
 import { useCanvasShortcuts } from "./use-canvas-shortcuts"
 import { relationshipIdFromEdge, useTopicCommands } from "./use-topic-commands"
@@ -48,12 +46,9 @@ const edgeTypes: EdgeTypes = {
 
 const FIT_OPTIONS = { padding: 0.15, maxZoom: 1, duration: 300 }
 
+/** The map view. Must be rendered inside a ReactFlowProvider (see WorkspaceView). */
 export function WorkspaceCanvas({ workspaceId }: { workspaceId: ID }) {
-  return (
-    <ReactFlowProvider>
-      <CanvasInner workspaceId={workspaceId} />
-    </ReactFlowProvider>
-  )
+  return <CanvasInner workspaceId={workspaceId} />
 }
 
 function CanvasInner({ workspaceId }: { workspaceId: ID }) {
@@ -395,8 +390,6 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
             </div>
           </div>
         )}
-        <MoveTopicDialog workspaceId={workspaceId} commands={commands} />
-        <ConnectTopicDialog workspaceId={workspaceId} commands={commands} />
       </div>
     </CanvasContextMenu>
   )

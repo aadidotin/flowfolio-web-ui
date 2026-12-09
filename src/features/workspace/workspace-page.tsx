@@ -1,3 +1,4 @@
+import { ReactFlowProvider } from "@xyflow/react"
 import { ArchiveIcon, FileQuestionIcon } from "lucide-react"
 import { useEffect } from "react"
 import { Link, useParams, useSearchParams } from "react-router"
@@ -6,7 +7,13 @@ import { EmptyState } from "@/components/app/empty-state"
 import { useWorkspaceActions } from "@/components/app/workspace-actions-menu"
 import { Button } from "@/components/ui/button"
 import type { Workspace } from "@/domain/types"
+import {
+  ConnectTopicDialog,
+  MoveTopicDialog,
+} from "@/features/canvas/topic-dialogs"
+import { useTopicCommands } from "@/features/canvas/use-topic-commands"
 import { WorkspaceCanvas } from "@/features/canvas/workspace-canvas"
+import { DetailsPanel } from "@/features/details/details-panel"
 import { useCanvasStore } from "@/store/canvas-store"
 import { useKnowledgeStore } from "@/store/knowledge-store"
 import { useWorkspace, useWorkspaceTopics } from "@/store/selectors"
@@ -72,15 +79,36 @@ function WorkspaceView({ workspace }: { workspace: Workspace }) {
         </div>
       )}
 
-      <div className="relative min-h-0 flex-1">
-        {viewMode === "map" ? (
-          <WorkspaceCanvas workspaceId={workspace.id} />
-        ) : (
-          <div className="absolute inset-0 overflow-y-auto">
-            <OutlinePreview topics={topics} focusTopicId={focusTopicId} />
-          </div>
-        )}
-      </div>
+      {/* One React Flow store per workspace, shared by map, outline and panel. */}
+      <ReactFlowProvider>
+        <WorkspaceBody workspaceId={workspace.id}>
+          {viewMode === "map" ? (
+            <WorkspaceCanvas workspaceId={workspace.id} />
+          ) : (
+            <div className="absolute inset-0 overflow-y-auto">
+              <OutlinePreview topics={topics} focusTopicId={focusTopicId} />
+            </div>
+          )}
+        </WorkspaceBody>
+      </ReactFlowProvider>
+    </div>
+  )
+}
+
+function WorkspaceBody({
+  workspaceId,
+  children,
+}: {
+  workspaceId: string
+  children: React.ReactNode
+}) {
+  const commands = useTopicCommands(workspaceId)
+  return (
+    <div className="relative flex min-h-0 flex-1">
+      <div className="relative min-w-0 flex-1">{children}</div>
+      <DetailsPanel commands={commands} />
+      <MoveTopicDialog workspaceId={workspaceId} commands={commands} />
+      <ConnectTopicDialog workspaceId={workspaceId} commands={commands} />
     </div>
   )
 }

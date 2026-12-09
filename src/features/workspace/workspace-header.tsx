@@ -5,6 +5,7 @@ import {
   NetworkIcon,
   Redo2Icon,
   SearchIcon,
+  PanelRightIcon,
   Settings2Icon,
   StarIcon,
   Undo2Icon,
@@ -20,7 +21,11 @@ import { InlineEditable } from "@/components/app/inline-editable"
 import { WorkspaceActionsMenu } from "@/components/app/workspace-actions-menu"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import type { Workspace } from "@/domain/types"
 import { formatDate, timeAgo, useNow } from "@/lib/time"
 import { useKnowledgeStore } from "@/store/knowledge-store"
@@ -32,13 +37,26 @@ function IconButton({
   shortcut,
   children,
   ...props
-}: React.ComponentProps<typeof Button> & { label: string; shortcut?: string; children: ReactNode }) {
+}: React.ComponentProps<typeof Button> & {
+  label: string
+  shortcut?: string
+  children: ReactNode
+}) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         {/* span keeps the tooltip working when the button is disabled */}
-        <span tabIndex={props.disabled ? 0 : -1} className="inline-flex rounded-lg outline-none">
-          <Button variant="ghost" size="icon-sm" aria-label={label} className="text-muted-foreground" {...props}>
+        <span
+          tabIndex={props.disabled ? 0 : -1}
+          className="inline-flex rounded-lg outline-none"
+        >
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={label}
+            className="text-muted-foreground"
+            {...props}
+          >
             {children}
           </Button>
         </span>
@@ -51,7 +69,11 @@ function IconButton({
   )
 }
 
-const VIEW_MODES: { value: ViewMode; label: string; icon: typeof NetworkIcon }[] = [
+const VIEW_MODES: {
+  value: ViewMode
+  label: string
+  icon: typeof NetworkIcon
+}[] = [
   { value: "map", label: "Map", icon: NetworkIcon },
   { value: "outline", label: "Outline", icon: ListTreeIcon },
 ]
@@ -64,7 +86,11 @@ export function ViewModeSwitcher({
   onChange: (mode: ViewMode) => void
 }) {
   return (
-    <div role="tablist" aria-label="View mode" className="inline-flex gap-0.5 rounded-lg bg-muted p-0.5">
+    <div
+      role="tablist"
+      aria-label="View mode"
+      className="inline-flex gap-0.5 rounded-lg bg-muted p-0.5"
+    >
       {VIEW_MODES.map(({ value: v, label, icon: Icon }) => (
         <button
           key={v}
@@ -114,7 +140,10 @@ export function WorkspaceHeader({
           />
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
-          <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+          <nav
+            aria-label="Breadcrumb"
+            className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground"
+          >
             <Link
               to={workspace.archived ? "/archived" : "/workspaces"}
               className="shrink-0 rounded hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
@@ -133,18 +162,32 @@ export function WorkspaceHeader({
               placeholder="Untitled workspace"
               editing={renaming}
               onEditingChange={setRenaming}
-              onCommit={(name) => updateWorkspace(workspace.id, { name: name || "Untitled workspace" })}
+              onCommit={(name) =>
+                updateWorkspace(workspace.id, {
+                  name: name || "Untitled workspace",
+                })
+              }
               className="shrink-0 text-sm font-semibold sm:max-w-[40%]"
             />
             <button
-              aria-label={workspace.starred ? "Unstar workspace" : "Star workspace"}
+              aria-label={
+                workspace.starred ? "Unstar workspace" : "Star workspace"
+              }
               aria-pressed={workspace.starred}
               onClick={() => toggleStar(workspace.id)}
               className="shrink-0 rounded p-0.5 text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
             >
-              <StarIcon className={cn("size-3.5", workspace.starred && "fill-amber-400 text-amber-400")} />
+              <StarIcon
+                className={cn(
+                  "size-3.5",
+                  workspace.starred && "fill-amber-400 text-amber-400"
+                )}
+              />
             </button>
-            <span className="hidden text-muted-foreground/50 md:inline" aria-hidden>
+            <span
+              className="hidden text-muted-foreground/50 md:inline"
+              aria-hidden
+            >
               ·
             </span>
             <InlineEditable
@@ -152,7 +195,9 @@ export function WorkspaceHeader({
               value={workspace.description}
               placeholder="Add a description"
               maxLength={240}
-              onCommit={(description) => updateWorkspace(workspace.id, { description })}
+              onCommit={(description) =>
+                updateWorkspace(workspace.id, { description })
+              }
               className="hidden min-w-0 flex-1 text-sm text-muted-foreground md:block"
             />
           </div>
@@ -183,8 +228,15 @@ export function WorkspaceHeader({
             <Redo2Icon />
           </IconButton>
         </div>
-        <Separator orientation="vertical" className="mx-1 hidden h-5! sm:block" />
-        <IconButton label="Search" shortcut={`${MOD_KEY}K`} onClick={() => setCommandOpen(true)}>
+        <Separator
+          orientation="vertical"
+          className="mx-1 hidden h-5! sm:block"
+        />
+        <IconButton
+          label="Search"
+          shortcut={`${MOD_KEY}K`}
+          onClick={() => setCommandOpen(true)}
+        >
           <SearchIcon />
         </IconButton>
         <ViewModeSwitcher value={viewMode} onChange={onViewModeChange} />
@@ -194,12 +246,37 @@ export function WorkspaceHeader({
           onRename={() => setRenaming(true)}
           onDeleted={() => navigate("/")}
         >
-          <Button variant="ghost" size="icon-sm" aria-label="Workspace settings" className="text-muted-foreground">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Workspace settings"
+            className="text-muted-foreground"
+          >
             <Settings2Icon />
           </Button>
         </WorkspaceActionsMenu>
+        <DetailsToggle />
         <SharePopover workspace={workspace} />
       </div>
     </header>
+  )
+}
+
+function DetailsToggle() {
+  const open = useUIStore((s) => s.detailsPanelOpen)
+  const setOpen = useUIStore((s) => s.setDetailsPanelOpen)
+  return (
+    <IconButton
+      label={open ? "Hide details panel" : "Show details panel"}
+      shortcut="I"
+      aria-pressed={open}
+      onClick={() => setOpen(!open)}
+      className={cn(
+        "text-muted-foreground",
+        open && "bg-muted text-foreground"
+      )}
+    >
+      <PanelRightIcon />
+    </IconButton>
   )
 }

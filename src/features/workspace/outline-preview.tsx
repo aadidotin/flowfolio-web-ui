@@ -46,35 +46,55 @@ export function OutlinePreview({
       const isOpen = !collapsed.has(t.id)
       const focused = t.id === focusTopicId
       return (
-        <li key={t.id} role="treeitem" aria-expanded={kids.length ? isOpen : undefined}>
+        <li
+          key={t.id}
+          role="treeitem"
+          aria-expanded={kids.length ? isOpen : undefined}
+        >
           <div
             ref={focused ? focusRef : undefined}
             className={cn(
               "flex h-8 items-center gap-1.5 rounded-md pr-2 text-sm hover:bg-muted/60",
-              focused && "bg-primary/10 ring-1 ring-primary/30 hover:bg-primary/10"
+              focused &&
+                "bg-primary/10 ring-1 ring-primary/30 hover:bg-primary/10"
             )}
             style={{ paddingLeft: depth * 20 + 4 }}
           >
             {kids.length ? (
               <button
                 onClick={() => toggle(t.id)}
-                aria-label={isOpen ? `Collapse ${t.title}` : `Expand ${t.title}`}
+                aria-label={
+                  isOpen ? `Collapse ${t.title}` : `Expand ${t.title}`
+                }
                 className="flex size-5 items-center justify-center rounded text-muted-foreground hover:bg-muted"
               >
-                <ChevronRightIcon className={cn("size-3.5 transition-transform", isOpen && "rotate-90")} />
+                <ChevronRightIcon
+                  className={cn(
+                    "size-3.5 transition-transform",
+                    isOpen && "rotate-90"
+                  )}
+                />
               </button>
             ) : (
               <span className="size-5" />
             )}
             <span className="flex w-4 justify-center text-xs">
-              {t.icon ?? <FileTextIcon className="size-3.5 text-muted-foreground" />}
+              {t.icon ?? (
+                <FileTextIcon className="size-3.5 text-muted-foreground" />
+              )}
             </span>
-            <span className={cn("truncate", depth === 0 && "font-medium")}>{t.title}</span>
+            <span className={cn("truncate", depth === 0 && "font-medium")}>
+              {t.title}
+            </span>
             {kids.length > 0 && (
-              <span className="ml-1 text-xs text-muted-foreground tabular-nums">{kids.length}</span>
+              <span className="ml-1 text-xs text-muted-foreground tabular-nums">
+                {kids.length}
+              </span>
             )}
           </div>
-          {kids.length > 0 && isOpen && <ul role="group">{render(t.id, depth + 1)}</ul>}
+          {kids.length > 0 && isOpen && (
+            <ul role="group">{render(t.id, depth + 1)}</ul>
+          )}
         </li>
       )
     })

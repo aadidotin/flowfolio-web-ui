@@ -497,11 +497,99 @@ export function shiftOrder(
   const i = siblings.findIndex((s) => s.id === id)
   const j = i + delta
   if (i < 0 || j < 0 || j >= siblings.length) return data
-  const other = siblings[j]
+  return reorderTopic(data, id, t.parentId, j, now)
+}
+
+/**
+ * Places a topic at `index` among the children of `parentId` (reparenting
+ * if needed), renumbers the siblings, and — when the siblings are stacked in
+ * a column on the map — re-stacks their subtrees so the map shows the same
+ * order as the outline.
+ */
+export function reorderTopic(
+  data: KnowledgeData,
+  id: ID,
+  parentId: ID | null,
+  index: number,
+  now = Date.now()
+): KnowledgeData {
+  const t = data.topics[id]
+  if (!t) return data
+  if (t.parentId !== parentId) {
+    if (!canReparent(data, id, parentId)) return data
+    data = reparentTopic(data, id, parentId, {}, now)
+    if (data.topics[id].parentId !== parentId) return data
+  }
+  const before = childrenOf(data, parentId, t.workspaceId)
+  const rest = before.filter((s) => s.id !== id)
+  const clamped = Math.max(0, Math.min(index, rest.length))
+  const ordered = [
+    ...rest.slice(0, clamped),
+    data.topics[id],
+    ...rest.slice(clamped),
+  ]
+  if (ordered.every((s, i) => before[i]?.id === s.id)) return data
+
   const topics = { ...data.topics }
-  topics[id] = { ...t, order: other.order }
-  topics[other.id] = { ...other, order: t.order }
-  return { ...data, topics, workspaces: touch(data, t.workspaceId, now) }
+  ordered.forEach((s, i) => {
+    if (topics[s.id].order !== i) topics[s.id] = { ...topics[s.id], order: i }
+  })
+  topics[id] = { ...topics[id], updatedAt: now }
+  const next = { ...data, topics, workspaces: touch(data, t.workspaceId, now) }
+  return restackSiblings(
+    next,
+    ordered.map((s) => s.id)
+  )
+}
+
+/** Vertical extent of a topic's subtree on the map. */
+function subtreeExtent(data: KnowledgeData, id: ID) {
+  const ids = [id, ...descendantIds(data, id)]
+  let top = Infinity
+  let bottom = -Infinity
+  for (const sid of ids) {
+    const p = data.topics[sid].position
+    top = Math.min(top, p.y)
+    bottom = Math.max(bottom, p.y + CARD_H)
+  }
+  return { ids, top, bottom }
+}
+
+/**
+ * Re-stacks sibling subtrees top-to-bottom in the given order, reusing the
+ * column's original top and gaps. Skipped when siblings aren't in a column.
+ */
+function restackSiblings(data: KnowledgeData, orderedIds: ID[]): KnowledgeData {
+  if (orderedIds.length < 2) return data
+  const xs = orderedIds.map((id) => data.topics[id].position.x)
+  if (Math.max(...xs) - Math.min(...xs) > LAYOUT.cardWidth / 2) return data
+
+  const extents = new Map(orderedIds.map((id) => [id, subtreeExtent(data, id)]))
+  const visual = [...orderedIds].sort(
+    (a, b) => extents.get(a)!.top - extents.get(b)!.top
+  )
+  const gaps: number[] = []
+  for (let i = 1; i < visual.length; i++) {
+    const g = extents.get(visual[i])!.top - extents.get(visual[i - 1])!.bottom
+    gaps.push(Math.max(g, LAYOUT.rowGap - CARD_H))
+  }
+  let cursor = extents.get(visual[0])!.top
+  const topics = { ...data.topics }
+  orderedIds.forEach((id, i) => {
+    const ext = extents.get(id)!
+    const dy = cursor - ext.top
+    if (dy !== 0) {
+      for (const sid of ext.ids) {
+        const s = topics[sid]
+        topics[sid] = {
+          ...s,
+          position: { x: s.position.x, y: s.position.y + dy },
+        }
+      }
+    }
+    cursor += ext.bottom - ext.top + (gaps[i] ?? 0)
+  })
+  return { ...data, topics }
 }
 
 /** Re-runs the tidy tree layout for one workspace. */

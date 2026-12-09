@@ -15,7 +15,8 @@ export function timeAgo(ts: number, now = Date.now()): string {
   const seconds = Math.round((ts - now) / 1000)
   if (Math.abs(seconds) < 45) return "just now"
   for (const [unit, size] of UNITS) {
-    if (Math.abs(seconds) >= size) return rtf.format(Math.round(seconds / size), unit)
+    if (Math.abs(seconds) >= size)
+      return rtf.format(Math.round(seconds / size), unit)
   }
   return rtf.format(Math.round(seconds / 60), "minute")
 }

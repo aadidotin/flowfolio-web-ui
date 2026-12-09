@@ -2,6 +2,7 @@ import { useReactFlow } from "@xyflow/react"
 import { useEffect } from "react"
 
 import { useCanvasStore } from "@/store/canvas-store"
+import { useUIStore } from "@/store/ui-store"
 import {
   relationshipIdFromEdge,
   type TopicCommands,
@@ -11,7 +12,9 @@ function isEditableTarget(target: EventTarget | null) {
   return (
     target instanceof HTMLElement &&
     (target.isContentEditable ||
-      !!target.closest("input, textarea, select, [contenteditable='true']"))
+      !!target.closest(
+        "input, textarea, select, [contenteditable='true'], [data-shortcuts-off]"
+      ))
   )
 }
 
@@ -105,6 +108,11 @@ export function useCanvasShortcuts(
         case "e":
         case "E":
           return run(() => canvas.openDetailsEditor(active))
+        case "i":
+        case "I": {
+          const ui = useUIStore.getState()
+          return run(() => ui.setDetailsPanelOpen(!ui.detailsPanelOpen))
+        }
         case "c":
         case "C":
           return run(() => commands.startConnect(active))

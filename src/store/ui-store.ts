@@ -32,6 +32,10 @@ interface UIState {
   showMinimap: boolean
   /** Show independent relationships on the canvas (hide to declutter). */
   showRelationships: boolean
+  /** Whether the topic details panel follows the selection. */
+  detailsPanelOpen: boolean
+  detailsPanelWidth: number
+  detailsTab: DetailsTab
 
   toggleSidebar: () => void
   setMobileSidebarOpen: (open: boolean) => void
@@ -45,7 +49,12 @@ interface UIState {
   saveViewport: (workspaceId: ID, viewport: SavedViewport) => void
   toggleMinimap: () => void
   toggleRelationships: () => void
+  setDetailsPanelOpen: (open: boolean) => void
+  setDetailsPanelWidth: (width: number) => void
+  setDetailsTab: (tab: DetailsTab) => void
 }
+
+export type DetailsTab = "overview" | "notes" | "connections" | "resources"
 
 /** Ephemeral + preference UI state, kept separate from workspace content. */
 export const useUIStore = create<UIState>()(
@@ -61,6 +70,9 @@ export const useUIStore = create<UIState>()(
       viewports: {},
       showMinimap: true,
       showRelationships: true,
+      detailsPanelOpen: true,
+      detailsPanelWidth: 400,
+      detailsTab: "overview",
 
       toggleSidebar: () =>
         set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
@@ -85,6 +97,10 @@ export const useUIStore = create<UIState>()(
           viewports: { ...s.viewports, [workspaceId]: viewport },
         })),
       toggleMinimap: () => set((s) => ({ showMinimap: !s.showMinimap })),
+      setDetailsPanelOpen: (detailsPanelOpen) => set({ detailsPanelOpen }),
+      setDetailsPanelWidth: (w) =>
+        set({ detailsPanelWidth: Math.round(Math.min(720, Math.max(320, w))) }),
+      setDetailsTab: (detailsTab) => set({ detailsTab }),
       toggleRelationships: () =>
         set((s) => ({ showRelationships: !s.showRelationships })),
     }),
@@ -98,6 +114,9 @@ export const useUIStore = create<UIState>()(
         viewports: s.viewports,
         showMinimap: s.showMinimap,
         showRelationships: s.showRelationships,
+        detailsPanelOpen: s.detailsPanelOpen,
+        detailsPanelWidth: s.detailsPanelWidth,
+        detailsTab: s.detailsTab,
       }),
     }
   )
