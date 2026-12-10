@@ -21,3 +21,11 @@ export function plainText(doc: JSONContent | null | undefined): string {
   if (doc) walk(doc)
   return parts.join("").replace(/\s+/g, " ").trim()
 }
+
+/** A file size for people: "240 KB", "3.4 MB". */
+export function formatSize(bytes: number) {
+  const kb = bytes / 1024
+  return kb > 1024
+    ? `${(kb / 1024).toFixed(1)} MB`
+    : `${Math.max(1, Math.round(kb))} KB`
+}

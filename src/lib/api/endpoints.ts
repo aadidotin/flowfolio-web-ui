@@ -91,15 +91,22 @@ const downloadPath = (a: Attachment) =>
  * The file as an object URL (the download needs the Authorization header,
  * so it can't be an <img src> or a plain link). Revoke it when done.
  */
+/** An uploaded file's contents (the download needs the token). */
+export function fileBlob(
+  attachment: Attachment,
+  signal?: AbortSignal
+): Promise<Blob> {
+  return request<Blob>(downloadPath(attachment), {
+    responseType: "blob",
+    signal,
+  })
+}
+
 export async function fileObjectUrl(
   attachment: Attachment,
   signal?: AbortSignal
 ): Promise<string> {
-  const blob = await request<Blob>(downloadPath(attachment), {
-    responseType: "blob",
-    signal,
-  })
-  return URL.createObjectURL(blob)
+  return URL.createObjectURL(await fileBlob(attachment, signal))
 }
 
 export async function downloadAttachment(attachment: Attachment) {

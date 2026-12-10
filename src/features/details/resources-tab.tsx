@@ -31,8 +31,10 @@ import {
   uploadAttachment,
 } from "@/lib/api/endpoints"
 import { isAbort } from "@/lib/api/errors"
+import { formatSize } from "@/lib/text"
 import { useKnowledgeStore } from "@/store/knowledge-store"
 import { DELETE_UNDO_MS } from "@/sync/queue"
+import { AttachmentViewer, isPreviewable } from "./attachment-viewer"
 import { ContentGate } from "./content-gate"
 import { Section } from "./overview-tab"
 import { useTopicAttachments } from "./use-topic-content"
@@ -196,6 +198,9 @@ function Resources({ topic }: { topic: Topic }) {
     kind,
     items: items.filter((a) => a.kind === kind),
   }))
+  // The viewer steps through what can be opened, in the order shown here.
+  const viewable = groups.flatMap((g) => g.items).filter(isPreviewable)
+  const [viewing, setViewing] = useState<string | null>(null)
 
   return (
     <div className="flex flex-col gap-5">
@@ -259,7 +264,11 @@ function Resources({ topic }: { topic: Topic }) {
               {g.kind === "image" ? (
                 <div className="grid grid-cols-2 gap-2">
                   {g.items.map((a) => (
-                    <ImageItem key={a.id} item={a} />
+                    <ImageItem
+                      key={a.id}
+                      item={a}
+                      onOpen={() => setViewing(a.id)}
+                    />
                   ))}
                 </div>
               ) : (
@@ -268,7 +277,13 @@ function Resources({ topic }: { topic: Topic }) {
                     a.kind === "code" ? (
                       <CodeItem key={a.id} item={a} />
                     ) : (
-                      <LinkItem key={a.id} item={a} />
+                      <LinkItem
+                        key={a.id}
+                        item={a}
+                        onOpen={
+                          isPreviewable(a) ? () => setViewing(a.id) : undefined
+                        }
+                      />
                     )
                   )}
                 </ul>
@@ -276,6 +291,12 @@ function Resources({ topic }: { topic: Topic }) {
             </Section>
           )
       )}
+
+      <AttachmentViewer
+        items={viewable}
+        openId={viewing}
+        onOpenIdChange={setViewing}
+      />
     </div>
   )
 }
@@ -327,32 +348,24 @@ function hostOf(url: string) {
   }
 }
 
-function formatSize(bytes: number) {
-  const kb = bytes / 1024
-  return kb > 1024
-    ? `${(kb / 1024).toFixed(1)} MB`
-    : `${Math.max(1, Math.round(kb))} KB`
-}
-
 function download(item: Attachment) {
   downloadAttachment(item).catch(() =>
     toast.error(`Couldn't download “${item.file?.name ?? item.title}”`)
   )
 }
 
-function LinkItem({ item }: { item: Attachment }) {
+function LinkItem({ item, onOpen }: { item: Attachment; onOpen?: () => void }) {
   const isFile = item.kind === "file"
   const value = item.value ?? ""
   const isUrl = /^https?:\/\//i.test(value)
-  return (
-    <li className="group/item flex items-center gap-2.5 rounded-lg border px-2.5 py-2 hover:bg-muted/40">
+  const name = item.title || item.file?.name || value
+  const body = (
+    <>
       <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground [&_svg]:size-4">
         {isFile ? <FileIcon /> : <GlobeIcon />}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">
-          {item.title || item.file?.name || value}
-        </p>
+        <p className="truncate text-sm font-medium">{name}</p>
         <p className="truncate text-xs text-muted-foreground">
           {item.file
             ? `${item.file.name} · ${formatSize(item.file.size_bytes)}`
@@ -361,6 +374,23 @@ function LinkItem({ item }: { item: Attachment }) {
               : value}
         </p>
       </div>
+    </>
+  )
+  return (
+    <li className="group/item flex items-center gap-2.5 rounded-lg border px-2.5 py-2 hover:bg-muted/40">
+      {onOpen ? (
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label={`Preview ${name}`}
+          title="Preview"
+          className="-my-1 -ml-1 flex min-w-0 flex-1 items-center gap-2.5 rounded-md py-1 pl-1 text-left focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+        >
+          {body}
+        </button>
+      ) : (
+        body
+      )}
       {item.file && (
         <button
           type="button"
@@ -418,7 +448,7 @@ function useFileUrl(item: Attachment) {
   }
 }
 
-function ImageItem({ item }: { item: Attachment }) {
+function ImageItem({ item, onOpen }: { item: Attachment; onOpen: () => void }) {
   const [brokenSrc, setBrokenSrc] = useState<string | null>(null)
   const { src, failed } = useFileUrl(item)
   const broken = failed || (src !== "" && brokenSrc === src)
@@ -433,13 +463,21 @@ function ImageItem({ item }: { item: Attachment }) {
           <ImageIcon className="size-5" />
         </div>
       ) : (
-        <img
-          src={src}
-          alt={item.title}
-          loading="lazy"
-          onError={() => setBrokenSrc(src)}
-          className="aspect-video w-full object-cover"
-        />
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label={`Preview ${item.title || "image"}`}
+          title="Preview"
+          className="block w-full cursor-zoom-in focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset"
+        >
+          <img
+            src={src}
+            alt={item.title}
+            loading="lazy"
+            onError={() => setBrokenSrc(src)}
+            className="aspect-video w-full object-cover"
+          />
+        </button>
       )}
       <figcaption className="flex items-center gap-1 border-t bg-card px-2 py-1 text-xs">
         <span className="min-w-0 flex-1 truncate">{item.title}</span>
