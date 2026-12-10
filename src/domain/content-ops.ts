@@ -1,6 +1,7 @@
 /**
  * Pure operations for topic content: notes, attachments and tags.
- * Every change bumps the owning topic's and workspace's `updatedAt`.
+ * Every change bumps the owning topic's and workspace's `updatedAt` (see
+ * `touchTopic`).
  */
 import type { JSONContent } from "@tiptap/react"
 
@@ -20,6 +21,14 @@ import type {
 export const EMPTY_DOC: JSONContent = { type: "doc", content: [] }
 
 /**
+ * Times are shown as "just now" for under 45 s, so a record modified this
+ * recently isn't marked again: each mark changes the topic and workspace
+ * records, which re-renders the map, header and sidebar (on every save
+ * while typing a note).
+ */
+const TOUCH_INTERVAL_MS = 30_000
+
+/**
  * Marks a topic (and its workspace) as modified, optionally adjusting its
  * note / attachment counts.
  */
@@ -32,13 +41,26 @@ function touchTopic(
   const topic = data.topics[topicId]
   if (!topic) return data
   const ws = data.workspaces[topic.workspaceId]
+  const fresh = (updatedAt: number) => now - updatedAt < TOUCH_INTERVAL_MS
+  const touchWorkspace = ws && !fresh(ws.updatedAt)
+  if (fresh(topic.updatedAt) && !counts.notes && !counts.attachments) {
+    return touchWorkspace
+      ? {
+          ...data,
+          workspaces: {
+            ...data.workspaces,
+            [ws.id]: { ...ws, updatedAt: now },
+          },
+        }
+      : data
+  }
   return {
     ...data,
     topics: {
       ...data.topics,
       [topicId]: {
         ...topic,
-        updatedAt: now,
+        updatedAt: fresh(topic.updatedAt) ? topic.updatedAt : now,
         noteCount: Math.max(0, topic.noteCount + (counts.notes ?? 0)),
         attachmentCount: Math.max(
           0,
@@ -46,7 +68,7 @@ function touchTopic(
         ),
       },
     },
-    workspaces: ws
+    workspaces: touchWorkspace
       ? { ...data.workspaces, [ws.id]: { ...ws, updatedAt: now } }
       : data.workspaces,
   }
