@@ -76,7 +76,6 @@ export function OutlineView({
 }) {
   const topics = useWorkspaceTopics(workspaceId)
   const tags = useKnowledgeStore((s) => s.tags)
-  const notes = useKnowledgeStore((s) => s.notes)
   const relationships = useKnowledgeStore((s) => s.relationships)
   const setCollapsed = useKnowledgeStore((s) => s.setCollapsed)
   const selected = useCanvasStore((s) => s.selectedTopicIds)
@@ -103,16 +102,13 @@ export function OutlineView({
   }, [topics])
 
   const counts = useMemo(() => {
-    const n: Record<ID, number> = {}
     const r: Record<ID, number> = {}
-    for (const note of Object.values(notes))
-      n[note.topicId] = (n[note.topicId] ?? 0) + 1
     for (const rel of Object.values(relationships)) {
       r[rel.sourceId] = (r[rel.sourceId] ?? 0) + 1
       r[rel.targetId] = (r[rel.targetId] ?? 0) + 1
     }
-    return { notes: n, links: r }
-  }, [notes, relationships])
+    return { links: r }
+  }, [relationships])
 
   // Search: matching topics plus their ancestors, ignoring collapsed state.
   const q = query.trim().toLowerCase()
@@ -493,7 +489,7 @@ export function OutlineView({
             row={row}
             query={q}
             tags={tags}
-            noteCount={counts.notes[row.topic.id] ?? 0}
+            noteCount={row.topic.noteCount}
             linkCount={counts.links[row.topic.id] ?? 0}
             selected={selected.includes(row.topic.id)}
             active={activeId === row.topic.id}

@@ -1,6 +1,10 @@
 import {
   CheckIcon,
   CodeXmlIcon,
+  DownloadIcon,
+  LoaderCircleIcon,
+  RotateCwIcon,
+  XIcon,
   CopyIcon,
   ExternalLinkIcon,
   FileIcon,
@@ -11,14 +15,25 @@ import {
   Trash2Icon,
   UploadIcon,
 } from "lucide-react"
-import { useRef, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
+import { nanoid } from "nanoid"
 import { toast } from "sonner"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
 import { guessAttachment, type AttachmentInput } from "@/domain/content-ops"
 import type { Attachment, AttachmentKind, Topic } from "@/domain/types"
+import { fromApi } from "@/data/mappers"
+import {
+  MAX_UPLOAD_BYTES,
+  downloadAttachment,
+  fileObjectUrl,
+  uploadAttachment,
+} from "@/lib/api/endpoints"
+import { isAbort } from "@/lib/api/errors"
 import { useKnowledgeStore } from "@/store/knowledge-store"
+import { DELETE_UNDO_MS } from "@/sync/queue"
+import { ContentGate } from "./content-gate"
 import { Section } from "./overview-tab"
 import { useTopicAttachments } from "./use-topic-content"
 
@@ -30,8 +45,153 @@ const KINDS: { value: AttachmentKind; label: string; icon: ReactNode }[] = [
 ]
 
 export function ResourcesTab({ topic }: { topic: Topic }) {
+  return (
+    <ContentGate topicId={topic.id} what="references">
+      <Resources topic={topic} />
+    </ContentGate>
+  )
+}
+
+interface Upload {
+  id: string
+  file: File
+  progress: number
+  error: string | null
+  controller: AbortController
+}
+
+/** Uploads in progress for one topic (not queued: they need the file). */
+function useUploads(topicId: string) {
+  const [uploads, setUploads] = useState<Upload[]>([])
+  const insert = useKnowledgeStore((s) => s.insertAttachment)
+  const update = (id: string, patch: Partial<Upload>) =>
+    setUploads((list) =>
+      list.map((u) => (u.id === id ? { ...u, ...patch } : u))
+    )
+  const remove = (id: string) =>
+    setUploads((list) => list.filter((u) => u.id !== id))
+
+  const run = (upload: Upload) => {
+    uploadAttachment(topicId, upload.file, {
+      signal: upload.controller.signal,
+      onProgress: (progress) => update(upload.id, { progress }),
+    }).then(
+      (result) => {
+        insert(fromApi.attachment(result))
+        remove(upload.id)
+      },
+      (error: unknown) => {
+        if (isAbort(error)) return remove(upload.id)
+        update(upload.id, {
+          error: error instanceof Error ? error.message : "Upload failed",
+        })
+      }
+    )
+  }
+
+  // Cancel uploads still running when the panel closes.
+  const live = useRef(uploads)
+  useEffect(() => {
+    live.current = uploads
+  })
+  useEffect(() => () => live.current.forEach((u) => u.controller.abort()), [])
+
+  return {
+    uploads,
+    start: (file: File) => {
+      if (file.size > MAX_UPLOAD_BYTES) {
+        toast.error(`“${file.name}” is larger than 25 MB`)
+        return
+      }
+      const upload: Upload = {
+        id: nanoid(),
+        file,
+        progress: 0,
+        error: null,
+        controller: new AbortController(),
+      }
+      setUploads((list) => [...list, upload])
+      run(upload)
+    },
+    retry: (u: Upload) => {
+      const again = {
+        ...u,
+        progress: 0,
+        error: null,
+        controller: new AbortController(),
+      }
+      update(u.id, again)
+      run(again)
+    },
+    cancel: (u: Upload) => {
+      u.controller.abort()
+      remove(u.id)
+    },
+  }
+}
+
+function UploadRow({
+  upload,
+  onRetry,
+  onCancel,
+}: {
+  upload: Upload
+  onRetry: () => void
+  onCancel: () => void
+}) {
+  return (
+    <li className="flex items-center gap-2.5 rounded-lg border px-2.5 py-2">
+      <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+        {upload.error ? (
+          <FileIcon className="size-4" />
+        ) : (
+          <LoaderCircleIcon className="size-4 animate-spin" />
+        )}
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium">{upload.file.name}</p>
+        {upload.error ? (
+          <p className="truncate text-xs text-destructive">{upload.error}</p>
+        ) : (
+          <div
+            role="progressbar"
+            aria-label={`Uploading ${upload.file.name}`}
+            aria-valuenow={Math.round(upload.progress * 100)}
+            className="mt-1.5 h-1 overflow-hidden rounded-full bg-muted"
+          >
+            <div
+              className="h-full bg-primary transition-[width]"
+              style={{ width: `${Math.round(upload.progress * 100)}%` }}
+            />
+          </div>
+        )}
+      </div>
+      {upload.error && (
+        <button
+          type="button"
+          aria-label="Retry upload"
+          onClick={onRetry}
+          className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          <RotateCwIcon className="size-3.5" />
+        </button>
+      )}
+      <button
+        type="button"
+        aria-label={upload.error ? "Dismiss" : "Cancel upload"}
+        onClick={onCancel}
+        className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+      >
+        <XIcon className="size-3.5" />
+      </button>
+    </li>
+  )
+}
+
+function Resources({ topic }: { topic: Topic }) {
   const items = useTopicAttachments(topic.id)
   const [adding, setAdding] = useState<AttachmentKind | null>(null)
+  const uploads = useUploads(topic.id)
   const groups = (["link", "image", "file", "code"] as const).map((kind) => ({
     kind,
     items: items.filter((a) => a.kind === kind),
@@ -43,6 +203,7 @@ export function ResourcesTab({ topic }: { topic: Topic }) {
         <AddForm
           topicId={topic.id}
           initialKind={adding}
+          onUpload={uploads.start}
           onDone={() => setAdding(null)}
         />
       ) : (
@@ -64,7 +225,20 @@ export function ResourcesTab({ topic }: { topic: Topic }) {
         </div>
       )}
 
-      {items.length === 0 && !adding && (
+      {uploads.uploads.length > 0 && (
+        <ul className="flex flex-col gap-1.5" aria-label="Uploads">
+          {uploads.uploads.map((u) => (
+            <UploadRow
+              key={u.id}
+              upload={u}
+              onRetry={() => uploads.retry(u)}
+              onCancel={() => uploads.cancel(u)}
+            />
+          ))}
+        </ul>
+      )}
+
+      {items.length === 0 && !adding && uploads.uploads.length === 0 && (
         <div className="flex flex-col items-center gap-2 py-6 text-center">
           <PaperclipIcon className="size-5 text-muted-foreground" />
           <p className="text-sm font-medium">No references yet</p>
@@ -108,11 +282,16 @@ export function ResourcesTab({ topic }: { topic: Topic }) {
 
 function useRemove(item: Attachment) {
   const remove = useKnowledgeStore((s) => s.deleteAttachment)
-  const restore = useKnowledgeStore((s) => s.restoreRecords)
   return () => {
-    const removed = remove(item.id)
+    const { restore } = remove(item.id)
     toast(`Removed “${item.title || "attachment"}”`, {
-      action: { label: "Undo", onClick: () => restore(removed) },
+      duration: DELETE_UNDO_MS,
+      action: {
+        label: "Undo",
+        onClick: () => {
+          if (!restore()) toast("Too late to undo: it was already deleted")
+        },
+      },
     })
   }
 }
@@ -148,9 +327,23 @@ function hostOf(url: string) {
   }
 }
 
+function formatSize(bytes: number) {
+  const kb = bytes / 1024
+  return kb > 1024
+    ? `${(kb / 1024).toFixed(1)} MB`
+    : `${Math.max(1, Math.round(kb))} KB`
+}
+
+function download(item: Attachment) {
+  downloadAttachment(item).catch(() =>
+    toast.error(`Couldn't download “${item.file?.name ?? item.title}”`)
+  )
+}
+
 function LinkItem({ item }: { item: Attachment }) {
   const isFile = item.kind === "file"
-  const isUrl = /^https?:\/\//i.test(item.value)
+  const value = item.value ?? ""
+  const isUrl = /^https?:\/\//i.test(value)
   return (
     <li className="group/item flex items-center gap-2.5 rounded-lg border px-2.5 py-2 hover:bg-muted/40">
       <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground [&_svg]:size-4">
@@ -158,15 +351,29 @@ function LinkItem({ item }: { item: Attachment }) {
       </div>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">
-          {item.title || item.value}
+          {item.title || item.file?.name || value}
         </p>
         <p className="truncate text-xs text-muted-foreground">
-          {isUrl ? hostOf(item.value) : item.value}
+          {item.file
+            ? `${item.file.name} · ${formatSize(item.file.size_bytes)}`
+            : isUrl
+              ? hostOf(value)
+              : value}
         </p>
       </div>
+      {item.file && (
+        <button
+          type="button"
+          aria-label={`Download ${item.file.name}`}
+          onClick={() => download(item)}
+          className="rounded p-1 text-muted-foreground hover:bg-background hover:text-foreground"
+        >
+          <DownloadIcon className="size-3.5" />
+        </button>
+      )}
       {isUrl && (
         <a
-          href={item.value}
+          href={value}
           target="_blank"
           rel="noreferrer noopener"
           aria-label={`Open ${item.title}`}
@@ -183,25 +390,69 @@ function LinkItem({ item }: { item: Attachment }) {
   )
 }
 
+/** An uploaded image as an object URL (the download needs the token). */
+function useFileUrl(item: Attachment) {
+  const [state, setState] = useState<{ id: string; url: string | null }>()
+  useEffect(() => {
+    if (!item.file) return
+    const controller = new AbortController()
+    let url: string | null = null
+    fileObjectUrl(item, controller.signal).then(
+      (u) => {
+        url = u
+        setState({ id: item.id, url: u })
+      },
+      (error: unknown) => {
+        if (!isAbort(error)) setState({ id: item.id, url: null })
+      }
+    )
+    return () => {
+      controller.abort()
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [item])
+  if (!item.file) return { src: item.value ?? "", failed: false }
+  return {
+    src: state?.id === item.id ? (state.url ?? "") : "",
+    failed: state?.id === item.id && state.url === null,
+  }
+}
+
 function ImageItem({ item }: { item: Attachment }) {
-  const [broken, setBroken] = useState(false)
+  const [brokenSrc, setBrokenSrc] = useState<string | null>(null)
+  const { src, failed } = useFileUrl(item)
+  const broken = failed || (src !== "" && brokenSrc === src)
   return (
     <figure className="group/item relative overflow-hidden rounded-lg border bg-muted">
-      {broken ? (
+      {!src && !broken ? (
+        <div className="flex aspect-video items-center justify-center text-muted-foreground">
+          <LoaderCircleIcon className="size-4 animate-spin" />
+        </div>
+      ) : broken ? (
         <div className="flex aspect-video items-center justify-center text-muted-foreground">
           <ImageIcon className="size-5" />
         </div>
       ) : (
         <img
-          src={item.value}
+          src={src}
           alt={item.title}
           loading="lazy"
-          onError={() => setBroken(true)}
+          onError={() => setBrokenSrc(src)}
           className="aspect-video w-full object-cover"
         />
       )}
-      <figcaption className="truncate border-t bg-card px-2 py-1 text-xs">
-        {item.title}
+      <figcaption className="flex items-center gap-1 border-t bg-card px-2 py-1 text-xs">
+        <span className="min-w-0 flex-1 truncate">{item.title}</span>
+        {item.file && (
+          <button
+            type="button"
+            aria-label={`Download ${item.file.name}`}
+            onClick={() => download(item)}
+            className="rounded p-0.5 text-muted-foreground hover:text-foreground"
+          >
+            <DownloadIcon className="size-3" />
+          </button>
+        )}
       </figcaption>
       <RemoveButton
         item={item}
@@ -215,7 +466,7 @@ function CodeItem({ item }: { item: Attachment }) {
   const [copied, setCopied] = useState(false)
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(item.value)
+      await navigator.clipboard.writeText(item.value ?? "")
       setCopied(true)
       window.setTimeout(() => setCopied(false), 1200)
     } catch {
@@ -253,10 +504,12 @@ function CodeItem({ item }: { item: Attachment }) {
 function AddForm({
   topicId,
   initialKind,
+  onUpload,
   onDone,
 }: {
   topicId: string
   initialKind: AttachmentKind
+  onUpload: (file: File) => void
   onDone: () => void
 }) {
   const add = useKnowledgeStore((s) => s.addAttachment)
@@ -347,30 +600,32 @@ function AddForm({
           <input
             ref={fileRef}
             type="file"
+            multiple
             className="sr-only"
             onChange={(e) => {
-              const f = e.target.files?.[0]
-              if (!f) return
-              const kb = f.size / 1024
-              setTitle(f.name)
-              setValue(
-                `${f.name} · ${kb > 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(kb))} KB`}`
-              )
+              const files = [...(e.target.files ?? [])]
+              if (!files.length) return
+              files.forEach(onUpload)
+              onDone()
             }}
           />
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault()
+              const files = [...e.dataTransfer.files]
+              if (!files.length) return
+              files.forEach(onUpload)
+              onDone()
+            }}
             className="flex flex-col items-center gap-1 rounded-lg border border-dashed bg-background py-4 text-xs text-muted-foreground hover:bg-muted"
           >
             <UploadIcon className="size-4" />
-            {value ? (
-              <span className="text-foreground">{value}</span>
-            ) : (
-              "Choose a file"
-            )}
+            Choose or drop files
             <span className="text-[11px] opacity-70">
-              Prototype: only the name is stored
+              Up to 25 MB each. Images show as previews.
             </span>
           </button>
         </>
@@ -384,7 +639,8 @@ function AddForm({
               kind === "image" ? "Image URL (https://…)" : "https://…"
             }
             aria-label={kind === "image" ? "Image URL" : "URL"}
-            type="url"
+            type="text"
+            inputMode="url"
             className="h-8 rounded-md border bg-background px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
           />
           <input
@@ -394,6 +650,15 @@ function AddForm({
             aria-label="Title"
             className="h-8 rounded-md border bg-background px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
           />
+          {kind === "image" && (
+            <button
+              type="button"
+              onClick={() => setKind("file")}
+              className="self-start text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+            >
+              Or upload an image from your computer
+            </button>
+          )}
         </>
       )}
 
@@ -401,9 +666,11 @@ function AddForm({
         <Button type="button" variant="ghost" size="sm" onClick={onDone}>
           Cancel
         </Button>
-        <Button type="submit" size="sm" disabled={!value.trim()}>
-          Add {KINDS.find((k) => k.value === kind)!.label.toLowerCase()}
-        </Button>
+        {kind !== "file" && (
+          <Button type="submit" size="sm" disabled={!value.trim()}>
+            Add {KINDS.find((k) => k.value === kind)!.label.toLowerCase()}
+          </Button>
+        )}
       </div>
     </form>
   )

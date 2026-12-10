@@ -2,9 +2,11 @@
  * Pure topic operations over `KnowledgeData`. No React, no canvas library.
  * Each returns the next data (and any ids the caller needs).
  */
-import { emptyData, newId } from "./factory"
+import { newLocalId } from "@/sync/ids"
+import { ensureTag } from "./content-ops"
+import { emptyData } from "./factory"
 import { LAYOUT, layoutTree } from "./layout"
-import type { ColorToken, ID, KnowledgeData, Point, Topic } from "./types"
+import type { ColorToken, ID, KnowledgeData, Point, Tag, Topic } from "./types"
 
 // ---------------------------------------------------------------------------
 // Queries
@@ -173,7 +175,7 @@ export function addTopic(
         : { x: 0, y: 0 })
 
   const topic: Topic = {
-    id: newId("tp"),
+    id: newLocalId(),
     workspaceId: input.workspaceId,
     parentId: input.parentId,
     order,
@@ -184,6 +186,8 @@ export function addTopic(
     tagIds: [],
     position,
     collapsed: false,
+    noteCount: 0,
+    attachmentCount: 0,
     createdAt: now,
     updatedAt: now,
   }
@@ -191,10 +195,21 @@ export function addTopic(
   // Expanding the parent so the new child is visible.
   if (parent?.collapsed) topics[parent.id] = { ...parent, collapsed: false }
 
-  return {
-    id: topic.id,
-    data: { ...data, topics, workspaces: touch(data, input.workspaceId, now) },
+  const next = {
+    ...data,
+    topics,
+    workspaces: touch(data, input.workspaceId, now),
   }
+  return { id: topic.id, index: siblingIndex(next, topic.id), data: next }
+}
+
+/** A topic's position among its siblings (0-based), as the server counts. */
+export function siblingIndex(data: KnowledgeData, id: ID): number {
+  const t = data.topics[id]
+  if (!t) return 0
+  return childrenOf(data, t.parentId, t.workspaceId).findIndex(
+    (s) => s.id === id
+  )
 }
 
 export type TopicPatch = Partial<
@@ -286,6 +301,8 @@ export function restoreRecords(
 export interface TopicClipboard {
   rootIds: ID[]
   records: RemovedRecords
+  /** The copied topics' tags, so a paste elsewhere can match them by name. */
+  tags: Record<ID, Tag>
 }
 
 export function copyTopics(data: KnowledgeData, ids: ID[]): TopicClipboard {
@@ -308,7 +325,11 @@ export function copyTopics(data: KnowledgeData, ids: ID[]): TopicClipboard {
     if (all.has(n.topicId)) records.notes[n.id] = n
   for (const a of Object.values(data.attachments))
     if (all.has(a.topicId)) records.attachments[a.id] = a
-  return { rootIds, records }
+  const tags: Record<ID, Tag> = {}
+  for (const id of all)
+    for (const tagId of data.topics[id].tagIds)
+      if (data.tags[tagId]) tags[tagId] = data.tags[tagId]
+  return { rootIds, records, tags }
 }
 
 export interface PasteOptions {
@@ -326,10 +347,12 @@ export function pasteTopics(
   opts: PasteOptions,
   now = Date.now()
 ) {
+  /** Source ID → the copy's ID, for every copied record (and tag). */
   const remap = new Map<ID, ID>()
-  for (const id of Object.keys(clip.records.topics)) remap.set(id, newId("tp"))
+  for (const id of Object.keys(clip.records.topics)) remap.set(id, newLocalId())
   const first = clip.records.topics[clip.rootIds[0]]
-  if (!first) return { data, rootIds: [] as ID[] }
+  if (!first)
+    return { data, rootIds: [] as ID[], copyMap: {} as Record<ID, ID> }
   const dx = opts.anchor.x - first.position.x
   const dy = opts.anchor.y - first.position.y
 
@@ -343,9 +366,24 @@ export function pasteTopics(
       makeRoomAt(topics, opts.workspaceId, opts.parentId, order)
   }
 
-  // Tags are workspace-scoped: drop tags that don't exist in the target.
-  const validTag = (tagId: ID) =>
-    data.tags[tagId]?.workspaceId === opts.workspaceId
+  // Tags are workspace-scoped: match the target's tags by name and create
+  // missing ones (as the server does), so the preview matches the result.
+  let tagged: KnowledgeData = data
+  const tagFor = (tagId: ID): ID | null => {
+    if (remap.has(tagId)) return remap.get(tagId)!
+    const source = clip.tags[tagId] ?? data.tags[tagId]
+    if (!source) return null
+    if (source.workspaceId === opts.workspaceId) return tagId
+    const ensured = ensureTag(
+      tagged,
+      opts.workspaceId,
+      source.name,
+      source.color
+    )
+    tagged = ensured.data
+    remap.set(tagId, ensured.id)
+    return ensured.id
+  }
 
   for (const [oldId, t] of Object.entries(clip.records.topics)) {
     const isRoot = clip.rootIds.includes(oldId)
@@ -356,7 +394,7 @@ export function pasteTopics(
       workspaceId: opts.workspaceId,
       parentId: isRoot ? opts.parentId : (remap.get(t.parentId!) ?? null),
       order: isRoot ? order + clip.rootIds.indexOf(oldId) : t.order,
-      tagIds: t.tagIds.filter(validTag),
+      tagIds: t.tagIds.map(tagFor).filter((x): x is ID => x !== null),
       position: { x: t.position.x + dx, y: t.position.y + dy },
       createdAt: now,
       updatedAt: now,
@@ -364,7 +402,8 @@ export function pasteTopics(
   }
   const relationships = { ...data.relationships }
   for (const r of Object.values(clip.records.relationships)) {
-    const id = newId("rl")
+    const id = newLocalId()
+    remap.set(r.id, id)
     relationships[id] = {
       ...r,
       id,
@@ -377,7 +416,8 @@ export function pasteTopics(
   }
   const notes = { ...data.notes }
   for (const n of Object.values(clip.records.notes)) {
-    const id = newId("nt")
+    const id = newLocalId()
+    remap.set(n.id, id)
     notes[id] = {
       ...n,
       id,
@@ -388,26 +428,36 @@ export function pasteTopics(
   }
   const attachments = { ...data.attachments }
   for (const a of Object.values(clip.records.attachments)) {
-    const id = newId("at")
+    const id = newLocalId()
+    remap.set(a.id, id)
     attachments[id] = {
       ...a,
       id,
       topicId: remap.get(a.topicId)!,
       createdAt: now,
+      updatedAt: now,
     }
   }
 
-  const next = { ...data, topics, relationships, notes, attachments }
+  const next = {
+    ...data,
+    tags: tagged.tags,
+    topics,
+    relationships,
+    notes,
+    attachments,
+  }
   return {
     data: { ...next, workspaces: touch(next, opts.workspaceId, now) },
     rootIds: clip.rootIds.map((id) => remap.get(id)!),
+    copyMap: Object.fromEntries(remap),
   }
 }
 
 /** Duplicates a topic subtree as the next sibling, placed below the original subtree. */
 export function duplicateTopic(data: KnowledgeData, id: ID, now = Date.now()) {
   const t = data.topics[id]
-  if (!t) return { data, rootIds: [] as ID[] }
+  if (!t) return { data, rootIds: [] as ID[], copyMap: {} as Record<ID, ID> }
   const clip = copyTopics(data, [id])
   const subtree = Object.values(clip.records.topics)
   const maxY = Math.max(...subtree.map((s) => s.position.y))

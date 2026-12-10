@@ -37,31 +37,3 @@ export function useWorkspaceTopics(workspaceId: ID | undefined): Topic[] {
     )
   )
 }
-
-/** Topic counts per workspace, computed once per topics change. */
-export function useTopicCounts() {
-  const topics = useKnowledgeStore((s) => s.topics)
-  return useMemo(() => {
-    const counts: Record<ID, number> = {}
-    for (const t of Object.values(topics))
-      counts[t.workspaceId] = (counts[t.workspaceId] ?? 0) + 1
-    return counts
-  }, [topics])
-}
-
-export function useRecentTopics(limit = 6) {
-  const topics = useKnowledgeStore((s) => s.topics)
-  const workspaces = useKnowledgeStore((s) => s.workspaces)
-  return useMemo(
-    () =>
-      Object.values(topics)
-        .filter(
-          (t) =>
-            workspaces[t.workspaceId] && !workspaces[t.workspaceId].archived
-        )
-        .sort((a, b) => b.updatedAt - a.updatedAt)
-        .slice(0, limit)
-        .map((topic) => ({ topic, workspace: workspaces[topic.workspaceId] })),
-    [topics, workspaces, limit]
-  )
-}

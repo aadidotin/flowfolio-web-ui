@@ -4,6 +4,7 @@ import {
   ClockIcon,
   FileTextIcon,
   KeyboardIcon,
+  LoaderCircleIcon,
   LayoutDashboardIcon,
   LayoutTemplateIcon,
   ListTreeIcon,
@@ -37,13 +38,13 @@ import {
 import {
   isFiltering,
   NO_FILTERS,
-  searchTopics,
-  searchWorkspaces,
-  tagNamesInScope,
+  tagNames,
   terms,
+  useAllTags,
+  useSearch,
   type SearchFilters,
-  type TopicResult,
-} from "@/domain/search"
+  type TopicHit,
+} from "@/data/search"
 import { useCanvasStore } from "@/store/canvas-store"
 import { useKnowledgeStore } from "@/store/knowledge-store"
 import { useUIStore } from "@/store/ui-store"
@@ -159,15 +160,7 @@ function PaletteBody({ close }: { close: () => void }) {
   const currentWs = useMatch("/w/:workspaceId")?.params.workspaceId ?? null
 
   const workspaces = useKnowledgeStore((s) => s.workspaces)
-  const topics = useKnowledgeStore((s) => s.topics)
-  const notes = useKnowledgeStore((s) => s.notes)
-  const tags = useKnowledgeStore((s) => s.tags)
-  const relationships = useKnowledgeStore((s) => s.relationships)
-  const attachments = useKnowledgeStore((s) => s.attachments)
-  const data = useMemo(
-    () => ({ workspaces, topics, notes, tags, relationships, attachments }),
-    [workspaces, topics, notes, tags, relationships, attachments]
-  )
+  const allTags = useAllTags()
 
   const [query, setQuery] = useState("")
   const [filters, setFilters] = useState<SearchFilters>(NO_FILTERS)
@@ -176,32 +169,21 @@ function PaletteBody({ close }: { close: () => void }) {
   const filtering = isFiltering(filters)
   const q = query.trim()
 
-  const topicResults = useMemo(
-    () => searchTopics(data, q, filters),
-    [data, q, filters]
-  )
-  const recentTopics = useMemo(
-    () =>
-      !q && !filtering
-        ? [...topicResults]
-            .sort((a, b) => b.topic.updatedAt - a.topic.updatedAt)
-            .slice(0, 6)
-        : [],
-    [q, filtering, topicResults]
-  )
-  const workspaceResults = useMemo(
-    () =>
-      filters.hasNotes ||
-      filters.hasSubtopics ||
-      filters.recent ||
-      filters.tags.length
-        ? []
-        : searchWorkspaces(data, q, filters),
-    [data, q, filters]
-  )
+  // No query and no filters: the 6 most recently edited topics.
+  const browsing = !q && !filtering
+  const results = useSearch(q, filters, browsing ? 6 : undefined)
+  const topicResults = results.topics
+  const workspaceResults =
+    browsing ||
+    filters.hasNotes ||
+    filters.hasSubtopics ||
+    filters.recent ||
+    filters.tags.length
+      ? []
+      : results.workspaces
   const tagOptions = useMemo(
-    () => tagNamesInScope(data, filters.workspaceId),
-    [data, filters.workspaceId]
+    () => tagNames(allTags.list, filters.workspaceId),
+    [allTags.list, filters.workspaceId]
   )
   const actions = !filtering
     ? ACTIONS.filter(
@@ -217,7 +199,7 @@ function PaletteBody({ close }: { close: () => void }) {
     close()
     fn()
   }
-  const openTopic = (r: TopicResult) =>
+  const openTopic = (r: TopicHit) =>
     run(() => {
       const ui = useUIStore.getState()
       ui.setDetailsPanelOpen(true)
@@ -236,8 +218,9 @@ function PaletteBody({ close }: { close: () => void }) {
       if (id === "dark") setTheme("dark")
     })
 
-  const shownTopics = q || filtering ? topicResults : recentTopics
+  const shownTopics = topicResults
   const nothing =
+    results.status !== "loading" &&
     shownTopics.length === 0 &&
     workspaceResults.length === 0 &&
     actions.length === 0
@@ -313,7 +296,21 @@ function PaletteBody({ close }: { close: () => void }) {
         )}
       </div>
       <CommandList className="max-h-[min(60vh,440px)]">
-        {nothing && (
+        {results.status === "loading" && shownTopics.length === 0 && (
+          <div
+            role="status"
+            aria-label="Searching"
+            className="flex justify-center py-6"
+          >
+            <LoaderCircleIcon className="size-4 animate-spin text-muted-foreground" />
+          </div>
+        )}
+        {results.status === "error" && (
+          <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+            Search isn't available right now. Check your connection.
+          </p>
+        )}
+        {nothing && results.status === "ready" && (
           <div className="flex flex-col items-center gap-1 py-10 text-center">
             <p className="text-sm">No results{q ? ` for “${q}”` : ""}</p>
             <p className="text-xs text-muted-foreground">
@@ -350,12 +347,12 @@ function PaletteBody({ close }: { close: () => void }) {
                       <Mark text={r.topic.title || "Untitled"} query={q} />
                     </span>
                     {r.topic.tagIds.slice(0, 2).map((id) =>
-                      tags[id] ? (
+                      allTags.byId[id] ? (
                         <span
                           key={id}
                           className="shrink-0 rounded bg-muted px-1 text-[10px] text-muted-foreground"
                         >
-                          <Mark text={tags[id].name} query={q} />
+                          <Mark text={allTags.byId[id].name} query={q} />
                         </span>
                       ) : null
                     )}
@@ -387,7 +384,7 @@ function PaletteBody({ close }: { close: () => void }) {
 
         {workspaceResults.length > 0 && (
           <CommandGroup heading="Workspaces">
-            {workspaceResults.slice(0, q ? 8 : 6).map(({ workspace: w }) => (
+            {workspaceResults.slice(0, q ? 8 : 6).map((w) => (
               <CommandItem
                 key={w.id}
                 value={`workspace ${w.id}`}

@@ -1,7 +1,14 @@
 import { memo, useMemo } from "react"
 
 import { colorValue } from "@/domain/colors"
-import type { ColorToken, Topic } from "@/domain/types"
+import type { ColorToken, ID, Point } from "@/domain/types"
+
+/** What the thumbnail needs of a topic. */
+export interface PreviewTopic {
+  id: ID
+  parentId: ID | null
+  position: Point
+}
 
 /**
  * Tiny SVG thumbnail of a workspace's topic layout: cards as rounded
@@ -11,7 +18,7 @@ export const WorkspacePreview = memo(function WorkspacePreview({
   topics,
   color,
 }: {
-  topics: Topic[]
+  topics: PreviewTopic[]
   color: ColorToken
 }) {
   const view = useMemo(() => {

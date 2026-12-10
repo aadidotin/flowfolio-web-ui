@@ -35,11 +35,18 @@ export function useWorkspaceActions(workspace: Workspace) {
       toast(workspace.starred ? "Removed from starred" : "Added to starred")
     },
     duplicate: () => {
-      const id = store().duplicateWorkspace(workspace.id)
-      if (id)
-        toast.success(`Duplicated “${workspace.name}”`, {
+      const done = store().duplicateWorkspace(workspace.id)
+      toast.promise(done, {
+        loading: `Duplicating “${workspace.name}”…`,
+        success: (id) => ({
+          message: `Duplicated “${workspace.name}”`,
           action: { label: "Open", onClick: () => navigate(`/w/${id}`) },
-        })
+        }),
+        error: (error: Error) => ({
+          message: "Couldn't duplicate the workspace",
+          description: error.message,
+        }),
+      })
     },
     archive: () => {
       store().setArchived(workspace.id, true)
@@ -61,9 +68,16 @@ export function useWorkspaceActions(workspace: Workspace) {
           "This permanently deletes the workspace with all of its topics, notes and connections.",
         confirmLabel: "Delete workspace",
         destructive: true,
-        onConfirm: () => {
+        onConfirm: async () => {
+          try {
+            await store().deleteWorkspace(workspace.id)
+          } catch (error) {
+            toast.error(`Couldn't delete “${workspace.name}”`, {
+              description: error instanceof Error ? error.message : undefined,
+            })
+            return
+          }
           afterDelete?.()
-          store().deleteWorkspace(workspace.id)
           toast(`Deleted “${workspace.name}”`)
         },
       }),

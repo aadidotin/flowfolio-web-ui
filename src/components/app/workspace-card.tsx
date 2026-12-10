@@ -1,17 +1,26 @@
 import { MoreHorizontalIcon, StarIcon } from "lucide-react"
+import { useMemo } from "react"
 import { Link } from "react-router"
 
 import { Button } from "@/components/ui/button"
 import type { Workspace } from "@/domain/types"
 import { timeAgo, useNow } from "@/lib/time"
-import { useWorkspaceTopics } from "@/store/selectors"
 import { useKnowledgeStore } from "@/store/knowledge-store"
 import { WorkspaceActionsMenu } from "./workspace-actions-menu"
 import { WorkspaceIcon } from "./workspace-icon"
 import { WorkspacePreview } from "./workspace-preview"
 
 export function WorkspaceCard({ workspace }: { workspace: Workspace }) {
-  const topics = useWorkspaceTopics(workspace.id)
+  const preview = useMemo(
+    () =>
+      (workspace.preview ?? []).map((p) => ({
+        id: p.id,
+        parentId: p.parentId,
+        position: { x: p.x, y: p.y },
+      })),
+    [workspace.preview]
+  )
+  const count = workspace.topicCount
   const toggleStar = useKnowledgeStore((s) => s.toggleStar)
   const now = useNow()
 
@@ -23,7 +32,7 @@ export function WorkspaceCard({ workspace }: { workspace: Workspace }) {
         aria-label={`Open ${workspace.name}`}
       />
       <div className="dot-grid pointer-events-none h-28 border-b bg-muted/40 px-4 py-3 text-foreground">
-        <WorkspacePreview topics={topics} color={workspace.color} />
+        <WorkspacePreview topics={preview} color={workspace.color} />
       </div>
       <div className="pointer-events-none flex flex-1 flex-col gap-1.5 p-4">
         <div className="flex items-start gap-2.5">
@@ -41,7 +50,7 @@ export function WorkspaceCard({ workspace }: { workspace: Workspace }) {
         </div>
         <div className="mt-auto flex items-center gap-2 pt-2 text-xs text-muted-foreground">
           <span>
-            {topics.length} {topics.length === 1 ? "topic" : "topics"}
+            {count} {count === 1 ? "topic" : "topics"}
           </span>
           <span aria-hidden>·</span>
           <span>Edited {timeAgo(workspace.updatedAt, now)}</span>

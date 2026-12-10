@@ -31,6 +31,7 @@ import { useCanvasStore } from "@/store/canvas-store"
 import { useKnowledgeStore } from "@/store/knowledge-store"
 import { useWorkspaceTopics } from "@/store/selectors"
 import { useUIStore } from "@/store/ui-store"
+import { sendViewport } from "@/sync/changes"
 import { CanvasContextMenu } from "./canvas-context-menu"
 import { CanvasToolbar, MAX_ZOOM, MIN_ZOOM } from "./canvas-toolbar"
 import { HierarchyEdge, RelationshipEdge } from "./edges"
@@ -67,16 +68,8 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
     )
   )
   const tags = useKnowledgeStore((s) => s.tags)
-  const notes = useKnowledgeStore((s) => s.notes)
   const moveTopics = useKnowledgeStore((s) => s.moveTopics)
   const setCollapsed = useKnowledgeStore((s) => s.setCollapsed)
-
-  const noteCounts = useMemo(() => {
-    const counts: Record<ID, number> = {}
-    for (const n of Object.values(notes))
-      counts[n.topicId] = (counts[n.topicId] ?? 0) + 1
-    return counts
-  }, [notes])
 
   const showRelationships = useUIStore((s) => s.showRelationships)
   const graph = useMemo(
@@ -85,10 +78,9 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
         topics,
         relationships,
         tags,
-        noteCounts,
         showRelationships,
       }),
-    [topics, relationships, tags, noteCounts, showRelationships]
+    [topics, relationships, tags, showRelationships]
   )
 
   // ---- Canvas-only state ------------------------------------------------
@@ -343,7 +335,10 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
             strokeWidth: 2,
             strokeDasharray: "6 5",
           }}
-          onMoveEnd={(_e, viewport) => saveViewport(workspaceId, viewport)}
+          onMoveEnd={(_e, viewport) => {
+            saveViewport(workspaceId, viewport)
+            sendViewport(workspaceId, viewport)
+          }}
           defaultViewport={
             initialCamera === "saved" ? savedViewport : undefined
           }

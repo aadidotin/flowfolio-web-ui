@@ -1,38 +1,18 @@
 import { ArrowRightIcon } from "lucide-react"
-import { useMemo } from "react"
 
-import { instantiateTemplate } from "@/domain/factory"
-import type { WorkspaceTemplate } from "@/domain/templates"
+import type { Template } from "@/data/templates"
 import { useUIStore } from "@/store/ui-store"
 import { WorkspaceIcon } from "./workspace-icon"
 import { WorkspacePreview } from "./workspace-preview"
-
-function countNodes(t: WorkspaceTemplate) {
-  let n = 0
-  const walk = (nodes: WorkspaceTemplate["roots"]) =>
-    nodes.forEach((node) => {
-      n++
-      walk(node.children ?? [])
-    })
-  walk(t.roots)
-  return n
-}
 
 export function TemplateCard({
   template,
   showPreview = true,
 }: {
-  template: WorkspaceTemplate
+  template: Template
   showPreview?: boolean
 }) {
   const openCreate = useUIStore((s) => s.openCreateWorkspace)
-  const preview = useMemo(
-    () =>
-      showPreview
-        ? Object.values(instantiateTemplate("preview", template, 0).topics)
-        : [],
-    [template, showPreview]
-  )
 
   return (
     <button
@@ -41,7 +21,7 @@ export function TemplateCard({
     >
       {showPreview && (
         <div className="dot-grid h-28 w-full border-b bg-muted/40 px-4 py-3 text-foreground">
-          <WorkspacePreview topics={preview} color={template.color} />
+          <WorkspacePreview topics={template.preview} color={template.color} />
         </div>
       )}
       <div className="flex flex-1 items-start gap-2.5 p-3.5">
@@ -55,8 +35,8 @@ export function TemplateCard({
             {template.description}
           </p>
           <p className="mt-2 text-[11px] text-muted-foreground/80">
-            {template.category} · {countNodes(template)} topics ·{" "}
-            {template.relations.length} connections
+            {template.category} · {template.topicCount} topics ·{" "}
+            {template.relationshipCount} connections
           </p>
         </div>
       </div>

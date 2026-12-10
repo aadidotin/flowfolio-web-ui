@@ -2,7 +2,10 @@
  * Pure operations for topic content: notes, attachments and tags.
  * Every change bumps the owning topic's and workspace's `updatedAt`.
  */
-import { emptyData, newId } from "./factory"
+import type { JSONContent } from "@tiptap/react"
+
+import { newLocalId } from "@/sync/ids"
+import { emptyData } from "./factory"
 import type {
   Attachment,
   AttachmentKind,
@@ -13,18 +16,36 @@ import type {
   Tag,
 } from "./types"
 
-/** Marks a topic (and its workspace) as modified. */
+/** An empty TipTap document. */
+export const EMPTY_DOC: JSONContent = { type: "doc", content: [] }
+
+/**
+ * Marks a topic (and its workspace) as modified, optionally adjusting its
+ * note / attachment counts.
+ */
 function touchTopic(
   data: KnowledgeData,
   topicId: ID,
-  now: number
+  now: number,
+  counts: { notes?: number; attachments?: number } = {}
 ): KnowledgeData {
   const topic = data.topics[topicId]
   if (!topic) return data
   const ws = data.workspaces[topic.workspaceId]
   return {
     ...data,
-    topics: { ...data.topics, [topicId]: { ...topic, updatedAt: now } },
+    topics: {
+      ...data.topics,
+      [topicId]: {
+        ...topic,
+        updatedAt: now,
+        noteCount: Math.max(0, topic.noteCount + (counts.notes ?? 0)),
+        attachmentCount: Math.max(
+          0,
+          topic.attachmentCount + (counts.attachments ?? 0)
+        ),
+      },
+    },
     workspaces: ws
       ? { ...data.workspaces, [ws.id]: { ...ws, updatedAt: now } }
       : data.workspaces,
@@ -45,19 +66,19 @@ export function notesOf(
 export function addNote(
   data: KnowledgeData,
   topicId: ID,
-  input: { title?: string; content?: string } = {},
+  input: { title?: string; content?: JSONContent } = {},
   now = Date.now()
 ) {
   const note: Note = {
-    id: newId("nt"),
+    id: newLocalId(),
     topicId,
     title: input.title ?? "",
-    content: input.content ?? "",
+    content: input.content ?? EMPTY_DOC,
     createdAt: now,
     updatedAt: now,
   }
   const next = { ...data, notes: { ...data.notes, [note.id]: note } }
-  return { id: note.id, data: touchTopic(next, topicId, now) }
+  return { id: note.id, data: touchTopic(next, topicId, now, { notes: 1 }) }
 }
 
 export function updateNote(
@@ -82,7 +103,10 @@ export function deleteNote(data: KnowledgeData, id: ID, now = Date.now()) {
   removed.notes[id] = note
   const notes = { ...data.notes }
   delete notes[id]
-  return { data: touchTopic({ ...data, notes }, note.topicId, now), removed }
+  return {
+    data: touchTopic({ ...data, notes }, note.topicId, now, { notes: -1 }),
+    removed,
+  }
 }
 
 // ---- Attachments -----------------------------------------------------------
@@ -109,18 +133,33 @@ export function addAttachment(
   now = Date.now()
 ) {
   const attachment: Attachment = {
-    id: newId("at"),
+    id: newLocalId(),
     topicId,
     kind: input.kind,
     title: input.title.trim(),
-    value: input.value.trim(),
+    // Code keeps its indentation; URLs are trimmed.
+    value: input.kind === "code" ? input.value : input.value.trim(),
+    file: null,
     createdAt: now,
+    updatedAt: now,
   }
+  return {
+    id: attachment.id,
+    data: insertAttachment(data, attachment, now),
+  }
+}
+
+/** Adds an attachment record (also used for finished uploads). */
+export function insertAttachment(
+  data: KnowledgeData,
+  attachment: Attachment,
+  now = Date.now()
+): KnowledgeData {
   const next = {
     ...data,
     attachments: { ...data.attachments, [attachment.id]: attachment },
   }
-  return { id: attachment.id, data: touchTopic(next, topicId, now) }
+  return touchTopic(next, attachment.topicId, now, { attachments: 1 })
 }
 
 export function updateAttachment(
@@ -133,7 +172,10 @@ export function updateAttachment(
   if (!a) return data
   const next = {
     ...data,
-    attachments: { ...data.attachments, [id]: { ...a, ...patch } },
+    attachments: {
+      ...data.attachments,
+      [id]: { ...a, ...patch, updatedAt: now },
+    },
   }
   return touchTopic(next, a.topicId, now)
 }
@@ -149,12 +191,19 @@ export function deleteAttachment(
   removed.attachments[id] = a
   const attachments = { ...data.attachments }
   delete attachments[id]
-  return { data: touchTopic({ ...data, attachments }, a.topicId, now), removed }
+  return {
+    data: touchTopic({ ...data, attachments }, a.topicId, now, {
+      attachments: -1,
+    }),
+    removed,
+  }
 }
 
 /** Best-effort guess of an attachment kind and title from a pasted URL. */
 export function guessAttachment(raw: string): AttachmentInput {
-  const value = raw.trim()
+  let value = raw.trim()
+  // "example.com/docs" → "https://example.com/docs" (the API needs a scheme).
+  if (value && !/^[a-z][a-z0-9+.-]*:/i.test(value)) value = `https://${value}`
   let title = value
   try {
     const url = new URL(value)
@@ -196,23 +245,33 @@ export function tagsOf(
     .sort((a, b) => a.name.localeCompare(b.name))
 }
 
-/** Finds a workspace tag by name (case-insensitive) or creates it. */
-export function ensureTag(data: KnowledgeData, workspaceId: ID, name: string) {
-  const clean = name.trim().replace(/\s+/g, " ").slice(0, 32)
+/** Trims and collapses spaces, as the server does. */
+export const cleanTagName = (name: string) =>
+  name.trim().replace(/\s+/g, " ").slice(0, 32)
+
+/** Finds a workspace tag by name (case-insensitive) or creates it locally. */
+export function ensureTag(
+  data: KnowledgeData,
+  workspaceId: ID,
+  name: string,
+  color?: ColorToken
+): { id: ID; data: KnowledgeData; created: Tag | null } {
+  const clean = cleanTagName(name)
   const existing = tagsOf(data, workspaceId).find(
     (t) => t.name.toLowerCase() === clean.toLowerCase()
   )
-  if (existing) return { id: existing.id, data }
+  if (existing) return { id: existing.id, data, created: null }
   const count = tagsOf(data, workspaceId).length
   const tag: Tag = {
-    id: newId("tg"),
+    id: newLocalId(),
     workspaceId,
     name: clean,
-    color: TAG_COLORS[count % TAG_COLORS.length],
+    color: color ?? TAG_COLORS[count % TAG_COLORS.length],
   }
   return {
     id: tag.id,
     data: { ...data, tags: { ...data.tags, [tag.id]: tag } },
+    created: tag,
   }
 }
 

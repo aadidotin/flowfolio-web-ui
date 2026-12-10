@@ -420,3 +420,27 @@
     animation: none;
   }
 }
+
+/* ---- Sign-in / sign-up -------------------------------------------------- */
+/* The map's dot grid, fading out toward the edges. */
+.auth-backdrop {
+  background-image: radial-gradient(
+    color-mix(in oklab, var(--foreground) 14%, transparent) 1px,
+    transparent 1.3px
+  );
+  background-size: 20px 20px;
+}
+.auth-backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 60% 55% at 50% 45%,
+    transparent 0%,
+    var(--background) 85%
+  );
+}
+.auth-backdrop > main {
+  position: relative;
+}

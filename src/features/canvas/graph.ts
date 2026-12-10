@@ -62,7 +62,6 @@ export interface GraphInput {
   topics: Topic[]
   relationships: Relationship[]
   tags: Record<ID, Tag>
-  noteCounts: Record<ID, number>
   /** When false, independent relationships are omitted (declutter). */
   showRelationships?: boolean
 }
@@ -71,7 +70,6 @@ export function buildGraph({
   topics,
   relationships,
   tags,
-  noteCounts,
   showRelationships = true,
 }: GraphInput) {
   const byId = new Map(topics.map((t) => [t.id, t]))
@@ -117,7 +115,7 @@ export function buildGraph({
           tags: t.tagIds.map((id) => tags[id]).filter(Boolean),
           childCount: kids.length,
           descendantCount: countDescendants(t.id),
-          noteCount: noteCounts[t.id] ?? 0,
+          noteCount: t.noteCount,
           depth,
         },
       })

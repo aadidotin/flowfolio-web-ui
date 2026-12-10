@@ -5,13 +5,15 @@ import {
   SearchIcon,
   StarIcon,
 } from "lucide-react"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 
 import { Page } from "@/components/app/app-shell"
 import { EmptyState } from "@/components/app/empty-state"
 import { WorkspaceCard } from "@/components/app/workspace-card"
+import { WorkspaceListError } from "@/components/app/workspace-list-error"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { loadWorkspaceList, useWorkspaceListStatus } from "@/data/loaders"
 import { useWorkspaceList } from "@/store/selectors"
 import { useUIStore } from "@/store/ui-store"
 
@@ -50,6 +52,11 @@ const COPY: Record<
 
 export function WorkspaceListPage({ filter }: { filter: Filter }) {
   const lists = useWorkspaceList()
+  const listState = useWorkspaceListStatus((s) => s.state)
+  useEffect(() => {
+    if (useWorkspaceListStatus.getState().state === "ready")
+      void loadWorkspaceList()
+  }, [])
   const openCreate = useUIStore((s) => s.openCreateWorkspace)
   const [query, setQuery] = useState("")
   const [sort, setSort] = useState<Sort>("updated")
@@ -115,7 +122,22 @@ export function WorkspaceListPage({ filter }: { filter: Filter }) {
         </div>
       )}
 
-      {total === 0 ? (
+      {listState === "loading" || listState === "idle" ? (
+        <div
+          role="status"
+          aria-label="Loading workspaces"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+        >
+          {[0, 1, 2].map((i) => (
+            <div
+              key={i}
+              className="h-52 animate-pulse rounded-xl border bg-muted/50"
+            />
+          ))}
+        </div>
+      ) : listState === "error" ? (
+        <WorkspaceListError />
+      ) : total === 0 ? (
         <EmptyState
           icon={copy.icon}
           title={copy.empty}

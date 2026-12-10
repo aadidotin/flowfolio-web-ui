@@ -1,5 +1,4 @@
 import {
-  CheckIcon,
   ChevronRightIcon,
   ListTreeIcon,
   NetworkIcon,
@@ -27,11 +26,11 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import type { Workspace } from "@/domain/types"
-import { formatDate, timeAgo, useNow } from "@/lib/time"
 import { runRedo, runUndo } from "@/components/app/global-shortcuts"
 import { useHistory } from "@/store/history"
 import { useKnowledgeStore } from "@/store/knowledge-store"
 import { useUIStore, type ViewMode } from "@/store/ui-store"
+import { SaveIndicator } from "./save-indicator"
 import { SharePopover } from "./share-popover"
 
 function IconButton({
@@ -126,7 +125,6 @@ export function WorkspaceHeader({
   const toggleStar = useKnowledgeStore((s) => s.toggleStar)
   const setCommandOpen = useUIStore((s) => s.setCommandOpen)
   const [renaming, setRenaming] = useState(false)
-  const now = useNow()
   const canUndo = useHistory((s) => s.canUndo)
   const canRedo = useHistory((s) => s.canRedo)
 
@@ -209,20 +207,7 @@ export function WorkspaceHeader({
       </div>
 
       <div className="flex shrink-0 items-center gap-1">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span
-              className="mr-1 hidden items-center gap-1 text-xs text-muted-foreground lg:inline-flex"
-              aria-live="polite"
-            >
-              <CheckIcon className="size-3.5 text-emerald-500" />
-              Saved {timeAgo(workspace.updatedAt, now)}
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>
-            Saved locally · last change {formatDate(workspace.updatedAt)}
-          </TooltipContent>
-        </Tooltip>
+        <SaveIndicator updatedAt={workspace.updatedAt} />
 
         <div className="hidden items-center sm:flex">
           <IconButton

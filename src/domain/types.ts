@@ -6,9 +6,13 @@
  * they never own them. Every entity has a stable id so a topic keeps its
  * identity when it is moved, re-parented, or rearranged.
  *
- * Records are stored normalised (keyed by id) which mirrors how a REST/
- * GraphQL backend would return them and keeps future API integration simple.
+ * Records are stored normalised (keyed by id). The store holds the open
+ * workspace's content in memory; the API is the source of truth (see
+ * src/sync and src/data).
  */
+import type { JSONContent } from "@tiptap/react"
+
+import type { FileInfo } from "@/lib/api/types"
 
 export type ID = string
 
@@ -26,11 +30,20 @@ export interface Workspace {
   color: ColorToken
   starred: boolean
   archived: boolean
-  /** Template this workspace was created from, if any. */
-  templateId: string | null
   createdAt: Timestamp
   updatedAt: Timestamp
   lastOpenedAt: Timestamp | null
+  /** Number of topics, from the server (cards don't load the topics). */
+  topicCount: number
+  /** Up to 300 topic positions for the card's mini map. */
+  preview: PreviewPoint[] | null
+}
+
+export interface PreviewPoint {
+  id: ID
+  parentId: ID | null
+  x: number
+  y: number
 }
 
 export interface Point {
@@ -57,6 +70,9 @@ export interface Topic {
   tagIds: ID[]
   position: Point
   collapsed: boolean
+  /** Kept in step locally; exact once the topic's notes are loaded. */
+  noteCount: number
+  attachmentCount: number
   createdAt: Timestamp
   updatedAt: Timestamp
 }
@@ -93,8 +109,8 @@ export interface Note {
   id: ID
   topicId: ID
   title: string
-  /** Rich text stored as HTML (TipTap-compatible). */
-  content: string
+  /** A TipTap JSON document. */
+  content: JSONContent
   createdAt: Timestamp
   updatedAt: Timestamp
 }
@@ -113,12 +129,15 @@ export interface Attachment {
   topicId: ID
   kind: AttachmentKind
   title: string
-  /** URL for links/images/files; source text for code references. */
-  value: string
+  /** URL for links/images; source text for code; null for an uploaded file. */
+  value: string | null
+  /** Set for uploaded files and images. */
+  file: FileInfo | null
   createdAt: Timestamp
+  updatedAt: Timestamp
 }
 
-/** The full persisted document set. */
+/** Everything the store holds. */
 export interface KnowledgeData {
   workspaces: Record<ID, Workspace>
   topics: Record<ID, Topic>

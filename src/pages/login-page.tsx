@@ -1,0 +1,170 @@
+import { Loader2Icon } from "lucide-react"
+import { useState, type FormEvent } from "react"
+import { Link, useSearchParams } from "react-router"
+
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { authApi } from "@/features/auth/auth-api"
+import {
+  AuthLayout,
+  EMAIL_PATTERN,
+  Field,
+  FormAlert,
+  PasswordInput,
+  useCooldown,
+} from "@/features/auth/auth-layout"
+import { completeSignIn, useAuthStore } from "@/features/auth/auth-store"
+import { ApiError, formatWait } from "@/lib/api/errors"
+
+type Errors = { email?: string; password?: string }
+
+export function LoginPage() {
+  const [params] = useSearchParams()
+  const signedOutReason = useAuthStore((s) => s.signedOutReason)
+  const [email, setEmail] = useState(() => params.get("email") ?? "")
+  const [password, setPassword] = useState("")
+  const [errors, setErrors] = useState<Errors>({})
+  const [formError, setFormError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const cooldown = useCooldown()
+
+  const next = params.get("next")
+  const registerHref = next
+    ? `/register?next=${encodeURIComponent(next)}`
+    : "/register"
+
+  function validate(): Errors {
+    const found: Errors = {}
+    if (!EMAIL_PATTERN.test(email.trim()))
+      found.email = "Enter a valid email address."
+    if (!password) found.password = "Enter your password."
+    return found
+  }
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault()
+    if (submitting || cooldown.remaining > 0) return
+    const found = validate()
+    setErrors(found)
+    setFormError(null)
+    if (Object.keys(found).length) return
+
+    setSubmitting(true)
+    try {
+      const tokens = await authApi.login(email, password)
+      // Sets the user; RedirectIfAuthenticated then goes to ?next or "/".
+      await completeSignIn(tokens)
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error
+      switch (error.status) {
+        case 401:
+          setFormError("Incorrect email or password.")
+          break
+        case 403:
+          setFormError("This account is disabled.")
+          break
+        case 429:
+          cooldown.start(error.retryAfterSeconds ?? 60)
+          break
+        case 422:
+          setErrors({
+            email: error.fieldErrors.username,
+            password: error.fieldErrors.password,
+          })
+          break
+        case 0:
+          setFormError(error.message)
+          break
+        default:
+          setFormError(
+            `Something went wrong. Please try again. (Reference: ${error.requestId ?? "n/a"})`
+          )
+      }
+      setSubmitting(false)
+    }
+  }
+
+  const locked = cooldown.remaining > 0
+
+  return (
+    <AuthLayout
+      title="Sign in"
+      description="Welcome back. Sign in to open your workspaces."
+      footer={
+        <>
+          New to Lattice?{" "}
+          <Link
+            to={registerHref}
+            className="font-medium text-foreground underline-offset-4 hover:underline"
+          >
+            Create an account
+          </Link>
+        </>
+      }
+    >
+      <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
+        {signedOutReason === "expired" && !formError && !locked && (
+          <FormAlert tone="info">
+            Your session expired. Please sign in again.
+          </FormAlert>
+        )}
+        {formError && <FormAlert>{formError}</FormAlert>}
+        {locked && (
+          <FormAlert>
+            Too many sign-in attempts. Try again in{" "}
+            {formatWait(cooldown.remaining)}.
+          </FormAlert>
+        )}
+
+        <Field label="Email" error={errors.email}>
+          {(a11y) => (
+            <Input
+              {...a11y}
+              type="email"
+              name="email"
+              autoComplete="email"
+              autoFocus={!email}
+              placeholder="you@example.com"
+              className="h-9"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value)
+                setErrors((x) => ({ ...x, email: undefined }))
+              }}
+            />
+          )}
+        </Field>
+
+        <Field label="Password" error={errors.password}>
+          {(a11y) => (
+            <PasswordInput
+              {...a11y}
+              name="password"
+              autoComplete="current-password"
+              autoFocus={Boolean(email)}
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value)
+                setErrors((x) => ({ ...x, password: undefined }))
+              }}
+            />
+          )}
+        </Field>
+
+        <Button
+          type="submit"
+          size="lg"
+          className="mt-1 w-full"
+          disabled={submitting || locked}
+        >
+          {submitting && <Loader2Icon className="animate-spin" />}
+          {locked
+            ? `Try again in ${formatWait(cooldown.remaining)}`
+            : submitting
+              ? "Signing in…"
+              : "Sign in"}
+        </Button>
+      </form>
+    </AuthLayout>
+  )
+}

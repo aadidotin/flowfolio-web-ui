@@ -7,6 +7,7 @@ import {
   useEditor,
   useEditorState,
   type Editor,
+  type JSONContent,
 } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
 import {
@@ -32,11 +33,22 @@ import {
 } from "@/components/ui/tooltip"
 import { MOD_KEY } from "@/components/app/app-sidebar"
 
+/** Save after a short pause in typing… */
 const SAVE_DELAY = 350
+/** …but at least this often while typing without pause. */
+const SAVE_MAX_WAIT = 1000
+
+/** Empty documents compare equal however TipTap shapes them. */
+const isEmptyDoc = (doc: JSONContent) =>
+  (doc.content ?? []).every(
+    (node) => node.type === "paragraph" && !node.content?.length
+  )
+const key = (doc: JSONContent) => (isEmptyDoc(doc) ? "" : JSON.stringify(doc))
 
 /**
- * Rich-text editor for a single note. Content is HTML; changes are saved
- * (debounced) through `onChange`, and flushed when the editor unmounts.
+ * Rich-text editor for a single note. Content is a TipTap JSON document;
+ * changes are saved (debounced) through `onChange`, and flushed when the
+ * editor unmounts.
  */
 export function NoteEditor({
   content,
@@ -44,14 +56,17 @@ export function NoteEditor({
   placeholder = "Write something…",
   autoFocus = false,
 }: {
-  content: string
-  onChange: (html: string) => void
+  content: JSONContent
+  onChange: (doc: JSONContent) => void
   placeholder?: string
   autoFocus?: boolean
 }) {
   const timer = useRef<number | undefined>(undefined)
-  const pending = useRef<string | null>(null)
-  const lastSaved = useRef(content)
+  const pending = useRef<JSONContent | null>(null)
+  /** When the unsaved change started (for SAVE_MAX_WAIT). */
+  const pendingSince = useRef<number | null>(null)
+  /** The last document sent or received, serialised for comparison. */
+  const lastSaved = useRef(key(content))
   const onChangeRef = useRef(onChange)
   useEffect(() => {
     onChangeRef.current = onChange
@@ -59,11 +74,15 @@ export function NoteEditor({
 
   const flush = () => {
     window.clearTimeout(timer.current)
-    if (pending.current !== null && pending.current !== lastSaved.current) {
-      lastSaved.current = pending.current
+    if (
+      pending.current !== null &&
+      key(pending.current) !== lastSaved.current
+    ) {
+      lastSaved.current = key(pending.current)
       onChangeRef.current(pending.current)
     }
     pending.current = null
+    pendingSince.current = null
   }
   const flushRef = useRef(flush)
   useEffect(() => {
@@ -87,9 +106,13 @@ export function NoteEditor({
       attributes: { class: "note-content", "aria-label": "Note content" },
     },
     onUpdate: ({ editor }) => {
-      pending.current = editor.isEmpty ? "" : editor.getHTML()
+      pending.current = editor.getJSON()
+      const now = Date.now()
+      pendingSince.current ??= now
       window.clearTimeout(timer.current)
-      timer.current = window.setTimeout(() => flushRef.current(), SAVE_DELAY)
+      if (now - pendingSince.current >= SAVE_MAX_WAIT) flushRef.current()
+      else
+        timer.current = window.setTimeout(() => flushRef.current(), SAVE_DELAY)
     },
     onBlur: () => flushRef.current(),
   })
@@ -99,8 +122,9 @@ export function NoteEditor({
 
   // Content changed elsewhere (e.g. undo): load it unless the user is typing.
   useEffect(() => {
-    if (!editor || content === lastSaved.current || editor.isFocused) return
-    lastSaved.current = content
+    if (!editor || key(content) === lastSaved.current || editor.isFocused)
+      return
+    lastSaved.current = key(content)
     editor.commands.setContent(content, { emitUpdate: false })
   }, [content, editor])
 

@@ -1,11 +1,23 @@
 import { ReactFlowProvider } from "@xyflow/react"
-import { ArchiveIcon, FileQuestionIcon } from "lucide-react"
-import { useEffect } from "react"
+import {
+  ArchiveIcon,
+  CloudOffIcon,
+  FileQuestionIcon,
+  LoaderCircleIcon,
+  RotateCwIcon,
+} from "lucide-react"
+import { useEffect, useState } from "react"
 import { Link, useParams } from "react-router"
 
 import { EmptyState } from "@/components/app/empty-state"
 import { useWorkspaceActions } from "@/components/app/workspace-actions-menu"
 import { Button } from "@/components/ui/button"
+import {
+  closeWorkspace,
+  openWorkspace,
+  useOpenWorkspace,
+  useWorkspaceListStatus,
+} from "@/data/loaders"
 import type { Workspace } from "@/domain/types"
 import {
   ConnectTopicDialog,
@@ -16,7 +28,7 @@ import { WorkspaceCanvas } from "@/features/canvas/workspace-canvas"
 import { DetailsPanel } from "@/features/details/details-panel"
 import { OutlineView } from "@/features/outline/outline-view"
 import { useCanvasStore } from "@/store/canvas-store"
-import { useKnowledgeStore } from "@/store/knowledge-store"
+import { clearHistory } from "@/store/history"
 import { useWorkspace } from "@/store/selectors"
 import { useUIStore, type ViewMode } from "@/store/ui-store"
 import { WorkspaceHeader } from "./workspace-header"
@@ -24,13 +36,29 @@ import { WorkspaceHeader } from "./workspace-header"
 export function WorkspacePage() {
   const { workspaceId } = useParams()
   const workspace = useWorkspace(workspaceId)
-  const markOpened = useKnowledgeStore((s) => s.markOpened)
+  const listState = useWorkspaceListStatus((s) => s.state)
+  const loadState = useOpenWorkspace((s) =>
+    s.workspaceId === workspaceId ? s.state : "loading"
+  )
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    if (workspaceId) markOpened(workspaceId)
-  }, [workspaceId, markOpened])
+    if (!workspaceId) return
+    // Undo steps refer to the workspace they were made in.
+    clearHistory()
+    const controller = new AbortController()
+    void openWorkspace(workspaceId, controller.signal)
+    return () => {
+      controller.abort()
+      closeWorkspace()
+    }
+  }, [workspaceId, attempt])
 
-  if (!workspace) {
+  if (!workspace && (listState === "loading" || listState === "idle")) {
+    return <CenteredSpinner />
+  }
+
+  if (!workspace || loadState === "not-found") {
     return (
       <div className="flex flex-1 items-center justify-center p-6">
         <EmptyState
@@ -47,10 +75,51 @@ export function WorkspacePage() {
     )
   }
 
-  return <WorkspaceView key={workspace.id} workspace={workspace} />
+  if (loadState === "error") {
+    return (
+      <div className="flex flex-1 items-center justify-center p-6">
+        <EmptyState
+          icon={CloudOffIcon}
+          title="Couldn't load this workspace"
+          description="Check your connection and try again."
+          action={
+            <Button variant="outline" onClick={() => setAttempt((n) => n + 1)}>
+              <RotateCwIcon /> Retry
+            </Button>
+          }
+        />
+      </div>
+    )
+  }
+
+  return (
+    <WorkspaceView
+      key={workspace.id}
+      workspace={workspace}
+      loading={loadState === "loading"}
+    />
+  )
 }
 
-function WorkspaceView({ workspace }: { workspace: Workspace }) {
+function CenteredSpinner() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading workspace"
+      className="flex flex-1 items-center justify-center"
+    >
+      <LoaderCircleIcon className="size-5 animate-spin text-muted-foreground" />
+    </div>
+  )
+}
+
+function WorkspaceView({
+  workspace,
+  loading,
+}: {
+  workspace: Workspace
+  loading: boolean
+}) {
   const viewMode = useUIStore((s) => s.viewModes[workspace.id] ?? "map")
   const setViewMode = useUIStore((s) => s.setViewMode)
   const { restore } = useWorkspaceActions(workspace)
@@ -77,9 +146,13 @@ function WorkspaceView({ workspace }: { workspace: Workspace }) {
       )}
 
       {/* One React Flow store per workspace, shared by map, outline and panel. */}
-      <ReactFlowProvider>
-        <WorkspaceBody workspaceId={workspace.id} viewMode={viewMode} />
-      </ReactFlowProvider>
+      {loading ? (
+        <CenteredSpinner />
+      ) : (
+        <ReactFlowProvider>
+          <WorkspaceBody workspaceId={workspace.id} viewMode={viewMode} />
+        </ReactFlowProvider>
+      )}
     </div>
   )
 }

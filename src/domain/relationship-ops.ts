@@ -3,7 +3,8 @@
  * Kept separate from topic hierarchy: removing a relationship never
  * affects parent/child structure and vice versa.
  */
-import { emptyData, newId } from "./factory"
+import { newLocalId } from "@/sync/ids"
+import { emptyData } from "./factory"
 import type {
   ColorToken,
   ID,
@@ -90,7 +91,7 @@ export function addRelationship(
     return { ok: false, reason: "duplicate", existingId: existing.id }
 
   const rel: Relationship = {
-    id: newId("rl"),
+    id: newLocalId(),
     workspaceId: a.workspaceId,
     sourceId: a.id,
     targetId: b.id,

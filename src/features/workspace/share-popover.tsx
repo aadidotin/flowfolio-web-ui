@@ -8,7 +8,6 @@ import {
 import { useState } from "react"
 import { toast } from "sonner"
 
-import { MOCK_USER } from "@/components/app/app-sidebar"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -18,9 +17,11 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import type { Workspace } from "@/domain/types"
+import { useCurrentUser } from "@/features/auth/auth-store"
 
 /** UI-only sharing panel. No link is actually created. */
 export function SharePopover({ workspace }: { workspace: Workspace }) {
+  const user = useCurrentUser()
   const [access, setAccess] = useState<"restricted" | "link">("restricted")
   const [copied, setCopied] = useState(false)
   const [email, setEmail] = useState("")
@@ -75,13 +76,13 @@ export function SharePopover({ workspace }: { workspace: Workspace }) {
         <div className="flex items-center gap-2.5">
           <Avatar className="size-7">
             <AvatarFallback className="bg-primary/15 text-[10px] font-medium text-primary">
-              {MOCK_USER.initials}
+              {user.initials}
             </AvatarFallback>
           </Avatar>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-sm">{MOCK_USER.name} (you)</div>
+            <div className="truncate text-sm">{user.fullName} (you)</div>
             <div className="truncate text-xs text-muted-foreground">
-              {MOCK_USER.email}
+              {user.email}
             </div>
           </div>
           <span className="text-xs text-muted-foreground">Owner</span>

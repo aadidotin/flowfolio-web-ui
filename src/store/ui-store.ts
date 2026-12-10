@@ -30,7 +30,7 @@ interface UIState {
   viewModes: Record<ID, ViewMode>
   confirm: ConfirmRequest | null
   onboardingDismissed: boolean
-  /** Last canvas viewport per workspace, restored when returning. */
+  /** Last canvas viewport per workspace (from the server, kept in memory). */
   viewports: Record<ID, SavedViewport>
   showMinimap: boolean
   /** Show independent relationships on the canvas (hide to declutter). */
@@ -120,7 +120,6 @@ export const useUIStore = create<UIState>()(
         sidebarCollapsed: s.sidebarCollapsed,
         viewModes: s.viewModes,
         onboardingDismissed: s.onboardingDismissed,
-        viewports: s.viewports,
         showMinimap: s.showMinimap,
         showRelationships: s.showRelationships,
         detailsPanelOpen: s.detailsPanelOpen,

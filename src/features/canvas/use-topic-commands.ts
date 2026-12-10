@@ -19,6 +19,7 @@ import type {
 } from "@/domain/types"
 import { clipboard, useCanvasStore } from "@/store/canvas-store"
 import { useKnowledgeStore } from "@/store/knowledge-store"
+import { DELETE_UNDO_MS } from "@/sync/queue"
 import { useUIStore, type DetailsTab } from "@/store/ui-store"
 
 const data = (): KnowledgeData => useKnowledgeStore.getState()
@@ -196,24 +197,24 @@ export function useTopicCommands(workspaceId: ID) {
         const subtree = new Set(
           valid.flatMap((id) => [id, ...descendantIds(d, id)])
         )
-        const noteCount = Object.values(d.notes).filter((n) =>
-          subtree.has(n.topicId)
-        ).length
+        let noteCount = 0
+        for (const id of subtree) noteCount += d.topics[id]?.noteCount ?? 0
         const first = d.topics[valid[0]]
 
         const run = () => {
-          const { removed, count } = store().deleteTopics(valid)
+          const { count, restore } = store().deleteTopics(valid)
           canvas().clearSelection()
           toast(
             count === 1
               ? `Deleted “${first.title || "Untitled"}”`
               : `Deleted ${count} topics`,
             {
+              duration: DELETE_UNDO_MS,
               action: {
                 label: "Undo",
                 onClick: () => {
-                  store().restoreRecords(removed)
-                  canvas().setSelection(valid)
+                  if (restore()) canvas().setSelection(valid)
+                  else toast("Too late to undo: it was already deleted")
                 },
               },
             }
@@ -386,15 +387,19 @@ export function useTopicCommands(workspaceId: ID) {
 
       removeRelationships(ids: ID[]) {
         if (!ids.length) return
-        const { removed, count } = store().deleteRelationships(ids)
+        const { count, restore } = store().deleteRelationships(ids)
         canvas().setEditingRelationship(null)
         canvas().setSelection(canvas().selectedTopicIds, [])
         toast(
           count === 1 ? "Connection removed" : `${count} connections removed`,
           {
+            duration: DELETE_UNDO_MS,
             action: {
               label: "Undo",
-              onClick: () => store().restoreRecords(removed),
+              onClick: () => {
+                if (!restore())
+                  toast("Too late to undo: it was already deleted")
+              },
             },
           }
         )

@@ -9,20 +9,23 @@ import {
   StarIcon,
   XIcon,
 } from "lucide-react"
-import type { ReactNode } from "react"
+import { useEffect, type ReactNode } from "react"
 import { Link } from "react-router"
 
 import { MobileMenuButton } from "@/components/app/app-shell"
-import { MOCK_USER, MOD_KEY } from "@/components/app/app-sidebar"
+import { MOD_KEY } from "@/components/app/app-sidebar"
 import { EmptyState } from "@/components/app/empty-state"
-import { TemplateCard } from "@/components/app/template-card"
+import { TemplateGrid } from "@/components/app/template-grid"
 import { WorkspaceCard } from "@/components/app/workspace-card"
+import { WorkspaceListError } from "@/components/app/workspace-list-error"
 import { WorkspaceIcon } from "@/components/app/workspace-icon"
 import { Button } from "@/components/ui/button"
 import { Kbd } from "@/components/ui/kbd"
-import { TEMPLATES } from "@/domain/templates"
+import { useCurrentUser } from "@/features/auth/auth-store"
 import { timeAgo, useNow } from "@/lib/time"
-import { useRecentTopics, useWorkspaceList } from "@/store/selectors"
+import { loadWorkspaceList, useWorkspaceListStatus } from "@/data/loaders"
+import { NO_FILTERS, useSearch } from "@/data/search"
+import { useWorkspaceList } from "@/store/selectors"
 import { useUIStore } from "@/store/ui-store"
 
 function greeting() {
@@ -53,8 +56,16 @@ function Section({
 }
 
 export function DashboardPage() {
+  const user = useCurrentUser()
   const { active, recent, starred } = useWorkspaceList()
-  const recentTopics = useRecentTopics(6)
+  const recentTopics = useSearch("", NO_FILTERS, 6).topics
+  const listState = useWorkspaceListStatus((s) => s.state)
+
+  // Another device may have changed things since the list was loaded.
+  useEffect(() => {
+    if (useWorkspaceListStatus.getState().state === "ready")
+      void loadWorkspaceList()
+  }, [])
   const openCreate = useUIStore((s) => s.openCreateWorkspace)
   const setCommandOpen = useUIStore((s) => s.setCommandOpen)
   const onboardingDismissed = useUIStore((s) => s.onboardingDismissed)
@@ -75,7 +86,7 @@ export function DashboardPage() {
           <div className="flex flex-col gap-5">
             <div>
               <h1 className="text-2xl font-semibold tracking-tight">
-                {greeting()}, {MOCK_USER.name.split(" ")[0]}
+                {greeting()}, {user.firstName}
               </h1>
               <p className="mt-1 text-sm text-muted-foreground">
                 Think visually. Organize hierarchically. Connect freely.
@@ -119,7 +130,19 @@ export function DashboardPage() {
               </Button>
             }
           >
-            {recentWorkspaces.length === 0 ? (
+            {listState === "loading" || listState === "idle" ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {[0, 1, 2].map((i) => (
+                  <div
+                    key={i}
+                    aria-hidden
+                    className="h-52 animate-pulse rounded-xl border bg-muted/50"
+                  />
+                ))}
+              </div>
+            ) : listState === "error" ? (
+              <WorkspaceListError />
+            ) : recentWorkspaces.length === 0 ? (
               <EmptyState
                 icon={LayoutGridIcon}
                 title="No workspaces yet"
@@ -217,11 +240,11 @@ export function DashboardPage() {
               </Button>
             }
           >
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {TEMPLATES.slice(0, 4).map((t) => (
-                <TemplateCard key={t.id} template={t} showPreview={false} />
-              ))}
-            </div>
+            <TemplateGrid
+              limit={4}
+              showPreview={false}
+              className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
+            />
           </Section>
         </div>
       </div>

@@ -8,7 +8,6 @@ import {
   MoreHorizontalIcon,
   PanelLeftIcon,
   PlusIcon,
-  RotateCcwIcon,
   SearchIcon,
   SettingsIcon,
   StarIcon,
@@ -17,7 +16,6 @@ import {
 } from "lucide-react"
 import type { ReactNode } from "react"
 import { NavLink, useMatch, useNavigate } from "react-router"
-import { toast } from "sonner"
 import { cn } from "cn"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -38,19 +36,13 @@ import {
 } from "@/components/ui/tooltip"
 import type { Workspace } from "@/domain/types"
 import { useIsMobile } from "@/hooks/use-media-query"
-import { useKnowledgeStore } from "@/store/knowledge-store"
-import { clearHistory } from "@/store/history"
+import { useCurrentUser } from "@/features/auth/auth-store"
+import { endSession, signOut } from "@/features/auth/session"
 import { useWorkspaceList } from "@/store/selectors"
 import { useUIStore } from "@/store/ui-store"
 import { ThemeToggle } from "./theme-toggle"
 import { WorkspaceActionsMenu } from "./workspace-actions-menu"
 import { WorkspaceIcon } from "./workspace-icon"
-
-export const MOCK_USER = {
-  name: "Demo User",
-  email: "demo@lattice.app",
-  initials: "DU",
-}
 
 const NAV: { to: string; label: string; icon: LucideIcon; end?: boolean }[] = [
   { to: "/", label: "Dashboard", icon: LayoutDashboardIcon, end: true },
@@ -355,6 +347,24 @@ function WorkspaceSection({
 function UserMenu({ collapsed }: { collapsed: boolean }) {
   const navigate = useNavigate()
   const requestConfirm = useUIStore((s) => s.requestConfirm)
+  const user = useCurrentUser()
+
+  // RequireAuth redirects to /login once the session is cleared.
+  async function handleSignOut() {
+    try {
+      await signOut()
+    } catch {
+      // A before-sign-out hook failed: some changes couldn't be sent.
+      requestConfirm({
+        title: "Sign out with unsaved changes?",
+        description:
+          "Some recent changes couldn't be saved. They will be lost if you sign out now.",
+        confirmLabel: "Sign out anyway",
+        destructive: true,
+        onConfirm: () => void endSession("user"),
+      })
+    }
+  }
 
   return (
     <DropdownMenu>
@@ -369,17 +379,17 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
         >
           <Avatar className="size-6">
             <AvatarFallback className="bg-primary/15 text-[10px] font-medium text-primary">
-              {MOCK_USER.initials}
+              {user.initials}
             </AvatarFallback>
           </Avatar>
           {!collapsed && (
             <>
               <span className="min-w-0 flex-1 text-left">
                 <span className="block truncate text-sm font-medium text-sidebar-foreground">
-                  {MOCK_USER.name}
+                  {user.fullName}
                 </span>
                 <span className="block truncate text-[11px] text-muted-foreground">
-                  Free plan
+                  {user.email}
                 </span>
               </span>
               <ChevronsUpDownIcon className="size-3.5 text-muted-foreground" />
@@ -393,10 +403,12 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
         className="w-56"
       >
         <DropdownMenuLabel className="font-normal">
-          <div className="text-sm font-medium text-foreground">
-            {MOCK_USER.name}
+          <div className="truncate text-sm font-medium text-foreground">
+            {user.fullName}
           </div>
-          <div className="text-xs text-muted-foreground">{MOCK_USER.email}</div>
+          <div className="truncate text-xs text-muted-foreground">
+            {user.email}
+          </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <div className="px-1.5 py-1">
@@ -405,27 +417,8 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
         <DropdownMenuItem onSelect={() => navigate("/settings")}>
           <SettingsIcon /> Settings
         </DropdownMenuItem>
-        <DropdownMenuItem
-          onSelect={() =>
-            requestConfirm({
-              title: "Reset demo data?",
-              description:
-                "All workspaces will be replaced with the original sample content.",
-              confirmLabel: "Reset",
-              destructive: true,
-              onConfirm: () => {
-                useKnowledgeStore.getState().resetDemoData()
-                clearHistory()
-                navigate("/")
-                toast.success("Demo data restored")
-              },
-            })
-          }
-        >
-          <RotateCcwIcon /> Reset demo data
-        </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem disabled>
+        <DropdownMenuItem onSelect={() => void handleSignOut()}>
           <LogOutIcon /> Sign out
         </DropdownMenuItem>
       </DropdownMenuContent>

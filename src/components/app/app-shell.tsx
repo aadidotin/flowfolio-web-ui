@@ -4,7 +4,6 @@ import { Outlet } from "react-router"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
-import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { useIsMobile } from "@/hooks/use-media-query"
 import { useUIStore } from "@/store/ui-store"
@@ -29,7 +28,6 @@ export function AppShell() {
       <ConfirmDialogHost />
       <ShortcutsDialog />
       <GlobalShortcuts />
-      <Toaster position="bottom-right" />
     </TooltipProvider>
   )
 }

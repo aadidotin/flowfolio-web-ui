@@ -10,13 +10,23 @@ import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
 import type { Note, Topic } from "@/domain/types"
+import { DELETE_UNDO_MS } from "@/sync/queue"
 import { plainText } from "@/lib/text"
 import { timeAgo, useNow } from "@/lib/time"
 import { useKnowledgeStore } from "@/store/knowledge-store"
+import { ContentGate } from "./content-gate"
 import { NoteEditor } from "./note-editor"
 import { useTopicNotes } from "./use-topic-content"
 
 export function NotesTab({ topic }: { topic: Topic }) {
+  return (
+    <ContentGate topicId={topic.id} what="notes">
+      <NotesList topic={topic} />
+    </ContentGate>
+  )
+}
+
+function NotesList({ topic }: { topic: Topic }) {
   const notes = useTopicNotes(topic.id)
   const addNote = useKnowledgeStore((s) => s.addNote)
   const [fresh, setFresh] = useState<string | null>(null)
@@ -63,15 +73,20 @@ export function NotesTab({ topic }: { topic: Topic }) {
 function NoteCard({ note, autoFocus }: { note: Note; autoFocus: boolean }) {
   const updateNote = useKnowledgeStore((s) => s.updateNote)
   const deleteNote = useKnowledgeStore((s) => s.deleteNote)
-  const restore = useKnowledgeStore((s) => s.restoreRecords)
   const [title, setTitle] = useState(note.title)
   const [open, setOpen] = useState(true)
   const now = useNow()
 
   const remove = () => {
-    const removed = deleteNote(note.id)
+    const { restore } = deleteNote(note.id)
     toast("Note deleted", {
-      action: { label: "Undo", onClick: () => restore(removed) },
+      duration: DELETE_UNDO_MS,
+      action: {
+        label: "Undo",
+        onClick: () => {
+          if (!restore()) toast("Too late to undo: it was already deleted")
+        },
+      },
     })
   }
 

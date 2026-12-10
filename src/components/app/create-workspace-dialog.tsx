@@ -1,6 +1,7 @@
-import { CheckIcon, FileIcon } from "lucide-react"
+import { CheckIcon, FileIcon, LoaderCircleIcon } from "lucide-react"
 import { useState, type FormEvent } from "react"
 import { useNavigate } from "react-router"
+import { toast } from "sonner"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
@@ -22,8 +23,9 @@ import {
 } from "@/components/ui/popover"
 import { COLORS, COLOR_TOKENS } from "@/domain/colors"
 import { WORKSPACE_EMOJIS } from "@/domain/icons"
-import { getTemplate, TEMPLATES } from "@/domain/templates"
+import { useTemplates } from "@/data/templates"
 import type { ColorToken } from "@/domain/types"
+import { ApiError } from "@/lib/api/errors"
 import { useKnowledgeStore } from "@/store/knowledge-store"
 import { useUIStore } from "@/store/ui-store"
 import { WorkspaceIcon } from "./workspace-icon"
@@ -120,40 +122,48 @@ function CreateWorkspaceForm({
 }) {
   const navigate = useNavigate()
   const createWorkspace = useKnowledgeStore((s) => s.createWorkspace)
-  const initial = getTemplate(initialTemplateId)
+  const { templates, status: templatesStatus } = useTemplates()
+  const getTemplate = (id: string | null) =>
+    templates.find((t) => t.id === id) ?? null
+  const [saving, setSaving] = useState(false)
 
-  const [templateId, setTemplateId] = useState<string | null>(
-    initial?.id ?? null
-  )
+  const [templateId, setTemplateId] = useState<string | null>(initialTemplateId)
   const [name, setName] = useState("")
   const [description, setDescription] = useState("")
-  const [icon, setIcon] = useState(initial?.icon ?? "🗂️")
-  const [color, setColor] = useState<ColorToken>(initial?.color ?? "blue")
-  const [touchedStyle, setTouchedStyle] = useState(false)
+  const [style, setStyle] = useState<{
+    icon: string
+    color: ColorToken
+  } | null>(null)
+  // Until the user picks a style, follow the template's.
+  const icon = style?.icon ?? getTemplate(templateId)?.icon ?? "🗂️"
+  const color = style?.color ?? getTemplate(templateId)?.color ?? "blue"
 
-  const selectTemplate = (id: string | null) => {
-    setTemplateId(id)
-    const t = getTemplate(id)
-    if (!touchedStyle) {
-      setIcon(t?.icon ?? "🗂️")
-      setColor(t?.color ?? "blue")
-    }
-  }
+  const selectTemplate = (id: string | null) => setTemplateId(id)
 
   const template = getTemplate(templateId)
   const placeholder = template?.name ?? "e.g. Python Learning"
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
-    const id = createWorkspace({
-      name: name.trim() || template?.name || "Untitled workspace",
-      description: description.trim() || template?.description || "",
-      icon,
-      color,
-      templateId,
-    })
-    onDone()
-    navigate(`/w/${id}`)
+    if (saving) return
+    setSaving(true)
+    try {
+      const id = await createWorkspace({
+        name: name.trim() || template?.name || "Untitled workspace",
+        description: description.trim() || template?.description || "",
+        icon,
+        color,
+        templateId,
+      })
+      onDone()
+      navigate(`/w/${id}`)
+    } catch (error) {
+      setSaving(false)
+      toast.error("Couldn't create the workspace", {
+        description:
+          error instanceof ApiError ? error.message : "Please try again.",
+      })
+    }
   }
 
   return (
@@ -170,14 +180,8 @@ function CreateWorkspaceForm({
         <IconColorPicker
           icon={icon}
           color={color}
-          onIconChange={(v) => {
-            setIcon(v)
-            setTouchedStyle(true)
-          }}
-          onColorChange={(v) => {
-            setColor(v)
-            setTouchedStyle(true)
-          }}
+          onIconChange={(v) => setStyle({ icon: v, color })}
+          onColorChange={(v) => setStyle({ icon, color: v })}
         />
         <div className="flex flex-1 flex-col gap-2">
           <Label htmlFor="ws-name" className="sr-only">
@@ -219,7 +223,18 @@ function CreateWorkspaceForm({
             title="Blank workspace"
             description="Start with a single root topic."
           />
-          {TEMPLATES.map((t) => (
+          {templatesStatus === "loading" && (
+            <p className="flex items-center gap-2 p-2.5 text-xs text-muted-foreground">
+              <LoaderCircleIcon className="size-3.5 animate-spin" />
+              Loading templates…
+            </p>
+          )}
+          {templatesStatus === "error" && (
+            <p className="p-2.5 text-xs text-muted-foreground">
+              Couldn't load the templates.
+            </p>
+          )}
+          {templates.map((t) => (
             <TemplateOption
               key={t.id}
               selected={templateId === t.id}
@@ -236,7 +251,10 @@ function CreateWorkspaceForm({
         <Button type="button" variant="outline" onClick={onDone}>
           Cancel
         </Button>
-        <Button type="submit">Create workspace</Button>
+        <Button type="submit" disabled={saving}>
+          {saving && <LoaderCircleIcon className="animate-spin" />}
+          Create workspace
+        </Button>
       </DialogFooter>
     </form>
   )
