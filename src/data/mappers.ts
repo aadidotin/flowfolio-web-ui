@@ -51,6 +51,7 @@ export const fromApi = {
     color: t.color,
     tagIds: t.tag_ids.map(toLocal),
     position: { x: t.position_x, y: t.position_y },
+    direction: t.direction ?? null,
     collapsed: t.is_collapsed,
     noteCount: t.note_count,
     attachmentCount: t.attachment_count,
@@ -118,6 +119,7 @@ export const toApi = {
     color: t.color,
     position_x: t.position.x,
     position_y: t.position.y,
+    direction: t.direction ?? undefined,
     is_collapsed: t.collapsed,
   }),
   relationshipCreate: (r: Relationship) => ({

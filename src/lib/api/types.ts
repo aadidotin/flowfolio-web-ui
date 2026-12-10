@@ -80,6 +80,8 @@ export interface TopicRead {
   sort_order: number
   position_x: number
   position_y: number
+  /** Side of its parent: up, down, left, right; null means right. */
+  direction: "up" | "down" | "left" | "right" | null
   is_collapsed: boolean
   tag_ids: string[]
   note_count: number

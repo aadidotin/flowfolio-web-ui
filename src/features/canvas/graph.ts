@@ -7,6 +7,7 @@
 import { MarkerType, type Edge, type Node } from "@xyflow/react"
 
 import { colorValue } from "@/domain/colors"
+import { opposite, sideOf } from "@/domain/direction"
 import { LAYOUT } from "@/domain/layout"
 import { relationshipPath } from "./edge-geometry"
 import type {
@@ -125,8 +126,9 @@ export function buildGraph({
           type: "hierarchy",
           source: t.parentId,
           target: t.id,
-          sourceHandle: "out",
-          targetHandle: "in",
+          // Leave the parent on the subtopic's side; enter facing the parent.
+          sourceHandle: `out-${sideOf(t)}`,
+          targetHandle: `in-${opposite[sideOf(t)]}`,
           selectable: false,
           focusable: false,
           deletable: false,

@@ -5,6 +5,15 @@
 import { newLocalId } from "@/sync/ids"
 import { ensureTag } from "./content-ops"
 import { emptyData } from "./factory"
+import {
+  boxOf,
+  growthOf,
+  isVertical,
+  sideAfterMove,
+  sideOf,
+  stored,
+  type Direction,
+} from "./direction"
 import { LAYOUT, layoutTree } from "./layout"
 import type { ColorToken, ID, KnowledgeData, Point, Tag, Topic } from "./types"
 
@@ -66,11 +75,17 @@ export function canReparent(
 
 const CARD_H = 64
 
-/** Nudges a point downward until it no longer overlaps an existing card. */
+const STEP_DOWN: Point = { x: 0, y: CARD_H + 24 }
+
+/**
+ * Moves a point by `step` (downward by default) until it no longer overlaps
+ * an existing card.
+ */
 export function findFreeSpot(
   topics: Topic[],
   start: Point,
-  ignore = new Set<ID>()
+  ignore = new Set<ID>(),
+  step: Point = STEP_DOWN
 ): Point {
   const p = { ...start }
   for (let i = 0; i < 200; i++) {
@@ -81,7 +96,8 @@ export function findFreeSpot(
         Math.abs(t.position.y - p.y) < CARD_H + 8
     )
     if (!hit) return p
-    p.y += CARD_H + 24
+    p.x += step.x
+    p.y += step.y
   }
   return p
 }
@@ -90,22 +106,69 @@ function workspaceTopics(data: KnowledgeData, workspaceId: ID) {
   return Object.values(data.topics).filter((t) => t.workspaceId === workspaceId)
 }
 
-/** Position for a new last child of `parent`. */
-export function placeChild(data: KnowledgeData, parent: Topic): Point {
-  const siblings = childrenOf(data, parent.id, parent.workspaceId)
-  const last = siblings[siblings.length - 1]
-  const start = last
-    ? { x: last.position.x, y: last.position.y + LAYOUT.rowGap }
-    : { x: parent.position.x + LAYOUT.columnGap, y: parent.position.y }
-  return findFreeSpot(workspaceTopics(data, parent.workspaceId), start)
+/**
+ * Position for a new subtopic of `parent` on its `direction` side: after the
+ * subtopics already on that side (below them in a column on the left or
+ * right, to their right in a row above or below), else facing the parent.
+ */
+export function placeChild(
+  data: KnowledgeData,
+  parent: Topic,
+  direction: Direction = growthOf(data, parent),
+  ignore = new Set<ID>()
+): Point {
+  const onSide = childrenOf(data, parent.id, parent.workspaceId).filter(
+    (t) => sideOf(t) === direction && !ignore.has(t.id)
+  )
+  const row = isVertical(direction)
+  const p = parent.position
+  let start: Point
+  if (onSide.length) {
+    const far = onSide.reduce((a, b) =>
+      (row ? b.position.x > a.position.x : b.position.y > a.position.y) ? b : a
+    )
+    start = row
+      ? { x: far.position.x + LAYOUT.rowStepX, y: far.position.y }
+      : { x: far.position.x, y: far.position.y + LAYOUT.rowGap }
+  } else {
+    start = {
+      up: { x: p.x, y: p.y - LAYOUT.levelGapY },
+      down: { x: p.x, y: p.y + LAYOUT.levelGapY },
+      left: { x: p.x - LAYOUT.columnGap, y: p.y },
+      right: { x: p.x + LAYOUT.columnGap, y: p.y },
+    }[direction]
+  }
+  return findFreeSpot(
+    workspaceTopics(data, parent.workspaceId),
+    start,
+    ignore,
+    row ? { x: LAYOUT.rowStepX, y: 0 } : STEP_DOWN
+  )
 }
 
-/** Position for a new sibling directly after `ref`. */
-export function placeSibling(data: KnowledgeData, ref: Topic): Point {
-  return findFreeSpot(workspaceTopics(data, ref.workspaceId), {
-    x: ref.position.x,
-    y: ref.position.y + LAYOUT.rowGap,
-  })
+/**
+ * Position for a new sibling right after (or `before`) `ref`: beside it for
+ * a subtopic above or below its parent, below (above) it otherwise.
+ */
+export function placeSibling(
+  data: KnowledgeData,
+  ref: Topic,
+  before = false
+): Point {
+  const sign = before ? -1 : 1
+  const row = !!ref.parentId && isVertical(sideOf(ref))
+  const step = row
+    ? { x: sign * LAYOUT.rowStepX, y: 0 }
+    : { x: 0, y: sign * (CARD_H + 24) }
+  const start = row
+    ? { x: ref.position.x + step.x, y: ref.position.y }
+    : { x: ref.position.x, y: ref.position.y + sign * LAYOUT.rowGap }
+  return findFreeSpot(
+    workspaceTopics(data, ref.workspaceId),
+    start,
+    undefined,
+    step
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -147,6 +210,10 @@ export interface AddTopicInput {
   position?: Point
   /** Insert directly after this sibling (otherwise appended). */
   afterId?: ID
+  /** Insert directly before this sibling. */
+  beforeId?: ID
+  /** Side of the parent to grow on (default: the parent's own direction). */
+  direction?: Direction
   icon?: string | null
   color?: ColorToken | null
 }
@@ -160,18 +227,25 @@ export function addTopic(
   const siblings = childrenOf(data, input.parentId, input.workspaceId)
   let order = siblings.length ? siblings[siblings.length - 1].order + 1 : 0
   const after = input.afterId ? topics[input.afterId] : undefined
-  if (after && after.parentId === input.parentId) {
-    order = after.order + 1
+  const before = input.beforeId ? topics[input.beforeId] : undefined
+  const ref = [after, before].find((r) => r?.parentId === input.parentId)
+  if (ref) {
+    order = ref === after ? ref.order + 1 : ref.order
     makeRoomAt(topics, input.workspaceId, input.parentId, order)
   }
 
   const parent = input.parentId ? data.topics[input.parentId] : undefined
+  // A sibling grows on its reference's side; a new subtopic on the side asked
+  // for, or the way its parent grows.
+  const direction: Direction = ref
+    ? sideOf(ref)
+    : (input.direction ?? (parent ? growthOf(data, parent) : "right"))
   const position =
     input.position ??
-    (after
-      ? placeSibling(data, after)
+    (ref
+      ? placeSibling(data, ref, ref === before)
       : parent
-        ? placeChild(data, parent)
+        ? placeChild(data, parent, direction)
         : { x: 0, y: 0 })
 
   const topic: Topic = {
@@ -185,6 +259,7 @@ export function addTopic(
     color: input.color ?? null,
     tagIds: [],
     position,
+    direction: parent ? stored(direction) : null,
     collapsed: false,
     noteCount: 0,
     attachmentCount: 0,
@@ -507,16 +582,19 @@ export function reparentTopic(
   const subtree = [id, ...descendantIds(data, id)]
   const ignore = new Set(subtree)
   let target = opts.position ?? t.position
-  if (!opts.keepPosition && !opts.position && parent) {
-    const last = siblings[siblings.length - 1]
-    const start = last
-      ? { x: last.position.x, y: last.position.y + LAYOUT.rowGap }
-      : { x: parent.position.x + LAYOUT.columnGap, y: parent.position.y }
-    target = findFreeSpot(
-      Object.values(data.topics).filter((x) => x.workspaceId === t.workspaceId),
-      start,
-      ignore
-    )
+  // Placed beside the new parent: on the side it grows on. Kept where it is:
+  // on the side it's on.
+  let direction: Direction | null = null
+  if (parent) {
+    direction = growthOf(data, parent)
+    if (!opts.keepPosition && !opts.position)
+      target = placeChild(data, parent, direction, ignore)
+    else
+      direction = sideAfterMove(
+        boxOf(parent.position),
+        boxOf(target),
+        direction
+      )
   }
   const dx = target.x - t.position.x
   const dy = target.y - t.position.y
@@ -529,9 +607,39 @@ export function reparentTopic(
       position: { x: s.position.x + dx, y: s.position.y + dy },
     }
   }
-  topics[id] = { ...topics[id], parentId: newParentId, order, updatedAt: now }
+  topics[id] = {
+    ...topics[id],
+    parentId: newParentId,
+    order,
+    direction: direction && stored(direction),
+    updatedAt: now,
+  }
   if (parent?.collapsed) topics[parent.id] = { ...parent, collapsed: false }
   return { ...data, topics, workspaces: touch(data, t.workspaceId, now) }
+}
+
+/**
+ * After cards were moved by hand: each moved subtopic, and each subtopic of
+ * a moved card, takes the side of its parent it's now clearly on (see
+ * `sideAfterMove`). `heightOf` gives a card's real height when known.
+ */
+export function updateSides(
+  data: KnowledgeData,
+  movedIds: ID[],
+  heightOf: (id: ID) => number | undefined = () => undefined
+): KnowledgeData {
+  const moved = new Set(movedIds)
+  const box = (t: Topic) => boxOf(t.position, heightOf(t.id))
+  let topics: Record<ID, Topic> | null = null
+  for (const t of Object.values(data.topics)) {
+    const parent = t.parentId ? data.topics[t.parentId] : undefined
+    if (!parent || (!moved.has(t.id) && !moved.has(parent.id))) continue
+    const side = sideAfterMove(box(parent), box(t), sideOf(t))
+    if (side === sideOf(t)) continue
+    topics ??= { ...data.topics }
+    topics[t.id] = { ...t, direction: stored(side) }
+  }
+  return topics ? { ...data, topics } : data
 }
 
 /** Moves a topic one step up or down among its siblings. */
@@ -586,54 +694,73 @@ export function reorderTopic(
   })
   topics[id] = { ...topics[id], updatedAt: now }
   const next = { ...data, topics, workspaces: touch(data, t.workspaceId, now) }
+  // Re-space only the siblings on the moved topic's side of the parent.
+  const side = sideOf(topics[id])
   return restackSiblings(
     next,
-    ordered.map((s) => s.id)
+    ordered
+      .filter((s) => !parentId || sideOf(topics[s.id]) === side)
+      .map((s) => s.id)
   )
 }
 
-/** Vertical extent of a topic's subtree on the map. */
-function subtreeExtent(data: KnowledgeData, id: ID) {
+/** Extent of a topic's subtree on the map along one axis. */
+function subtreeExtent(data: KnowledgeData, id: ID, axis: "x" | "y") {
   const ids = [id, ...descendantIds(data, id)]
+  const size = axis === "y" ? CARD_H : LAYOUT.cardWidth
   let top = Infinity
   let bottom = -Infinity
   for (const sid of ids) {
-    const p = data.topics[sid].position
-    top = Math.min(top, p.y)
-    bottom = Math.max(bottom, p.y + CARD_H)
+    const p = data.topics[sid].position[axis]
+    top = Math.min(top, p)
+    bottom = Math.max(bottom, p + size)
   }
   return { ids, top, bottom }
 }
 
 /**
- * Re-stacks sibling subtrees top-to-bottom in the given order, reusing the
- * column's original top and gaps. Skipped when siblings aren't in a column.
+ * Re-stacks sibling subtrees in the given order, reusing the original start
+ * and gaps: top-to-bottom for siblings in a column, left-to-right for
+ * siblings in a row (above or below their parent). Skipped otherwise.
  */
 function restackSiblings(data: KnowledgeData, orderedIds: ID[]): KnowledgeData {
   if (orderedIds.length < 2) return data
-  const xs = orderedIds.map((id) => data.topics[id].position.x)
-  if (Math.max(...xs) - Math.min(...xs) > LAYOUT.cardWidth / 2) return data
+  const spread = (axis: "x" | "y") => {
+    const v = orderedIds.map((id) => data.topics[id].position[axis])
+    return Math.max(...v) - Math.min(...v)
+  }
+  const axis =
+    spread("x") <= LAYOUT.cardWidth / 2
+      ? "y"
+      : spread("y") <= CARD_H / 2
+        ? "x"
+        : null
+  if (!axis) return data
+  const minGap =
+    axis === "y" ? LAYOUT.rowGap - CARD_H : LAYOUT.rowStepX - LAYOUT.cardWidth
 
-  const extents = new Map(orderedIds.map((id) => [id, subtreeExtent(data, id)]))
+  const extents = new Map(
+    orderedIds.map((id) => [id, subtreeExtent(data, id, axis)])
+  )
   const visual = [...orderedIds].sort(
     (a, b) => extents.get(a)!.top - extents.get(b)!.top
   )
   const gaps: number[] = []
   for (let i = 1; i < visual.length; i++) {
     const g = extents.get(visual[i])!.top - extents.get(visual[i - 1])!.bottom
-    gaps.push(Math.max(g, LAYOUT.rowGap - CARD_H))
+    gaps.push(Math.max(g, minGap))
   }
   let cursor = extents.get(visual[0])!.top
   const topics = { ...data.topics }
   orderedIds.forEach((id, i) => {
     const ext = extents.get(id)!
-    const dy = cursor - ext.top
-    if (dy !== 0) {
+    const d = cursor - ext.top
+    if (d !== 0) {
       for (const sid of ext.ids) {
         const s = topics[sid]
         topics[sid] = {
           ...s,
-          position: { x: s.position.x, y: s.position.y + dy },
+          position: { ...s.position, [axis]: s.position[axis] + d },
         }
       }
     }
@@ -656,13 +783,38 @@ export function tidyLayout(
   const firstRoot = list
     .filter((t) => !t.parentId)
     .sort((a, b) => a.order - b.order)[0]
-  const raw = layoutTree(list)
+  // Each branch off a top-level topic keeps its side; everything in the
+  // branch grows that way (and its stored side is updated to match).
+  const branchSide = new Map<ID, Direction>()
+  const sideIn = (t: Topic): Direction | undefined => {
+    if (!t.parentId) return undefined
+    const parent = data.topics[t.parentId]
+    if (!parent) return undefined
+    if (!parent.parentId) return sideOf(t)
+    if (!branchSide.has(parent.id)) {
+      const s = sideIn(parent)
+      if (s) branchSide.set(parent.id, s)
+    }
+    return branchSide.get(parent.id)
+  }
+  const sides: Record<ID, Direction> = {}
+  for (const t of list) {
+    const s = sideIn(t)
+    if (s) sides[t.id] = s
+  }
+  const raw = layoutTree(list, undefined, sides)
   const dx = firstRoot ? firstRoot.position.x - raw[firstRoot.id].x : 0
   const dy = firstRoot ? firstRoot.position.y - raw[firstRoot.id].y : 0
   const topics = { ...data.topics }
   for (const t of list) {
     const p = raw[t.id]
-    if (p) topics[t.id] = { ...t, position: { x: p.x + dx, y: p.y + dy } }
+    const side = sides[t.id]
+    if (p)
+      topics[t.id] = {
+        ...t,
+        position: { x: p.x + dx, y: p.y + dy },
+        ...(side && side !== sideOf(t) ? { direction: stored(side) } : {}),
+      }
   }
   return { ...data, topics, workspaces: touch(data, workspaceId, now) }
 }

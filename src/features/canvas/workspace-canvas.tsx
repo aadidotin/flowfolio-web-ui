@@ -199,7 +199,10 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
       if (dropTarget) {
         commands.moveTo(node.id, dropTarget)
       } else {
-        moveTopics(Object.fromEntries(dragged.map((n) => [n.id, n.position])))
+        moveTopics(
+          Object.fromEntries(dragged.map((n) => [n.id, n.position])),
+          (id) => rf.getInternalNode(id)?.measured.height
+        )
       }
       setDragPositions((p) => {
         const next = { ...p }
@@ -207,7 +210,7 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
         return next
       })
     },
-    [moveTopics, findDropTarget, setDropTarget, commands]
+    [moveTopics, findDropTarget, setDropTarget, commands, rf]
   )
 
   // ---- Viewport ----------------------------------------------------------
@@ -475,6 +478,7 @@ function CanvasTips() {
   const tips: [string[], string][] = [
     [["Click"], "a card to open its details and notes"],
     [["Tab"], "add a subtopic"],
+    [["+"], "on a card's side: add a subtopic that way"],
     [["Enter"], "add a sibling topic"],
     [["Double-click"], "rename a card"],
     [["Drag", "•"], "from the dot under a card to connect it"],

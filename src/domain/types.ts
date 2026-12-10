@@ -51,6 +51,9 @@ export interface Point {
   y: number
 }
 
+/** Which side of its parent a subtopic grows on (see domain/direction). */
+export type Direction = "up" | "down" | "left" | "right"
+
 /**
  * A topic (rendered as a card on the canvas).
  *
@@ -69,6 +72,8 @@ export interface Topic {
   color: ColorToken | null
   tagIds: ID[]
   position: Point
+  /** Side of its parent it grows on; null means right (see domain/direction). */
+  direction: Direction | null
   collapsed: boolean
   /** Kept in step locally; exact once the topic's notes are loaded. */
   noteCount: number

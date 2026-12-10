@@ -10,11 +10,18 @@ import {
   CornerDownRightIcon,
   FileTextIcon,
   GitForkIcon,
+  PlusIcon,
 } from "lucide-react"
 import { memo, useEffect, useRef } from "react"
 import { cn } from "cn"
 
 import { chipStyle, colorValue, tint } from "@/domain/colors"
+import {
+  DIRECTIONS,
+  opposite,
+  sideOf,
+  type Direction,
+} from "@/domain/direction"
 import { LAYOUT } from "@/domain/layout"
 import { useCanvasStore } from "@/store/canvas-store"
 import { useKnowledgeStore } from "@/store/knowledge-store"
@@ -47,6 +54,30 @@ function useHoverIntent(id: string) {
 }
 
 const MAX_TAGS = 2
+
+/** React Flow side for each direction. */
+const SIDE: Record<Direction, Position> = {
+  up: Position.Top,
+  right: Position.Right,
+  down: Position.Bottom,
+  left: Position.Left,
+}
+
+const ADD_LABEL: Record<Direction, string> = {
+  up: "above",
+  right: "to the right",
+  down: "below",
+  left: "to the left",
+}
+
+/** Where each "+" sits: centred on its side, just outside the card (the
+ * bottom one past the connect dot, the right one past the collapse button). */
+const ADD_PLACE: Record<Direction, string> = {
+  up: "-top-[30px] left-1/2 -translate-x-1/2",
+  right: "-right-[34px] top-1/2 -translate-y-1/2",
+  down: "-bottom-[38px] left-1/2 -translate-x-1/2",
+  left: "-left-[30px] top-1/2 -translate-y-1/2",
+}
 
 /** A topic card. Visual states: default, hover, selected, active, collapsed. */
 export const TopicNode = memo(function TopicNode({
@@ -98,7 +129,7 @@ export const TopicNode = memo(function TopicNode({
       <NodeToolbar
         isVisible={showActions}
         position={Position.Top}
-        offset={8}
+        offset={38}
         align="end"
       >
         <div onMouseEnter={hover.enter} onMouseLeave={hover.leave}>
@@ -144,13 +175,50 @@ export const TopicNode = memo(function TopicNode({
               : undefined,
         }}
       >
-        <Handle
-          type="target"
-          position={Position.Left}
-          id="in"
-          className="topic-handle"
-          isConnectable={false}
-        />
+        {/* Parent → subtopic lines: one attachment point per side (graph.ts
+            picks the pair facing each other). */}
+        {DIRECTIONS.map((d) => (
+          <Handle
+            key={`in-${d}`}
+            type="target"
+            position={SIDE[d]}
+            id={`in-${d}`}
+            className="topic-handle"
+            isConnectable={false}
+          />
+        ))}
+        {DIRECTIONS.map((d) => (
+          <Handle
+            key={`out-${d}`}
+            type="source"
+            position={SIDE[d]}
+            id={`out-${d}`}
+            className="topic-handle"
+            isConnectable={false}
+          />
+        ))}
+        {showActions &&
+          DIRECTIONS.filter(
+            // Not toward the parent: a subtopic there would cross its line.
+            (d) => !topic.parentId || d !== opposite[sideOf(topic)]
+          ).map((d) => (
+            <button
+              key={d}
+              type="button"
+              aria-label={`Add subtopic ${ADD_LABEL[d]}`}
+              title={`Add subtopic ${ADD_LABEL[d]}`}
+              onClick={(e) => {
+                e.stopPropagation()
+                commands.createChild(id, d)
+              }}
+              className={cn(
+                "nodrag nopan absolute z-10 flex size-[18px] animate-in items-center justify-center rounded-full border border-primary/60 bg-background text-primary shadow-xs fade-in-0 zoom-in-75 hover:scale-110 hover:bg-primary hover:text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+                ADD_PLACE[d]
+              )}
+            >
+              <PlusIcon className="size-3" />
+            </button>
+          ))}
         {/* While a connection is being dragged, the whole card is a drop zone. */}
         <Handle
           type="target"
@@ -253,13 +321,6 @@ export const TopicNode = memo(function TopicNode({
           </div>
         )}
 
-        <Handle
-          type="source"
-          position={Position.Right}
-          id="out"
-          className="topic-handle"
-          isConnectable={false}
-        />
         {/* Drag from here to connect this topic to any other topic. */}
         <Handle
           type="source"

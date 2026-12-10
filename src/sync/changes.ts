@@ -167,6 +167,7 @@ function syncTopics(prev: KnowledgeData, next: KnowledgeData) {
       "icon",
       "color",
       "collapsed",
+      "direction",
     ])
     patch(
       `/v1/topics/${b.id}`,
@@ -177,6 +178,7 @@ function syncTopics(prev: KnowledgeData, next: KnowledgeData) {
         icon: keys.includes("icon") ? b.icon : undefined,
         color: keys.includes("color") ? b.color : undefined,
         is_collapsed: keys.includes("collapsed") ? b.collapsed : undefined,
+        direction: keys.includes("direction") ? b.direction : undefined,
       }),
       "Edit topic"
     )

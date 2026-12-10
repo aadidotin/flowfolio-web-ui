@@ -66,7 +66,11 @@ interface KnowledgeActions {
 
   // ---- Topics ----
   /** Commits canvas positions (e.g. after a drag). */
-  moveTopics: (positions: Record<ID, Point>) => void
+  /** Saves dragged positions; `heightOf` (real card heights) helps decide sides. */
+  moveTopics: (
+    positions: Record<ID, Point>,
+    heightOf?: (id: ID) => number | undefined
+  ) => void
   setCollapsed: (topicIds: ID[], collapsed: boolean) => void
   toggleCollapsed: (topicId: ID) => void
   addTopic: (input: ops.AddTopicInput) => ID
@@ -369,7 +373,7 @@ export const useKnowledgeStore = create<KnowledgeState>()((set, get) => {
 
     // ---- Topics -----------------------------------------------------------
 
-    moveTopics: (positions) => {
+    moveTopics: (positions, heightOf) => {
       const topics = { ...get().topics }
       for (const [id, position] of Object.entries(positions)) {
         const t = topics[id]
@@ -379,7 +383,12 @@ export const useKnowledgeStore = create<KnowledgeState>()((set, get) => {
         if (t.position.x !== x || t.position.y !== y)
           topics[id] = { ...t, position: { x, y } }
       }
-      commit({ ...data(), topics }, { label: "Move" })
+      const moved = ops.updateSides(
+        { ...data(), topics },
+        Object.keys(positions),
+        heightOf
+      )
+      commit(moved, { label: "Move" })
     },
 
     setCollapsed: (topicIds, collapsed) => {

@@ -104,7 +104,9 @@ export function useCanvasShortcuts(
               : commands.createChild(active)
           )
         case "Enter":
-          return run(() => commands.createSibling(active))
+          return run(() =>
+            commands.createSibling(active, { before: e.shiftKey })
+          )
         case "F2":
           return run(() => commands.edit(active))
         case "e":

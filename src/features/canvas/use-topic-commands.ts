@@ -2,6 +2,7 @@ import { useReactFlow } from "@xyflow/react"
 import { useMemo } from "react"
 import { toast } from "sonner"
 
+import type { Direction } from "@/domain/direction"
 import { LAYOUT } from "@/domain/layout"
 import {
   childrenOf,
@@ -159,19 +160,21 @@ export function useTopicCommands(workspaceId: ID) {
         store().reorderTopic(id, parentId, index)
       },
 
-      createChild(parentId: ID) {
-        const id = store().addTopic({ workspaceId, parentId })
+      /** Adds a subtopic on `direction`'s side (default: the way the parent grows). */
+      createChild(parentId: ID, direction?: Direction) {
+        const id = store().addTopic({ workspaceId, parentId, direction })
         focusNew(id)
         return id
       },
 
-      createSibling(refId: ID) {
+      /** Adds a sibling right after `refId` (or before, which is left/above). */
+      createSibling(refId: ID, opts: { before?: boolean } = {}) {
         const ref = data().topics[refId]
         if (!ref) return null
         const id = store().addTopic({
           workspaceId,
           parentId: ref.parentId,
-          afterId: refId,
+          ...(opts.before ? { beforeId: refId } : { afterId: refId }),
         })
         focusNew(id)
         return id

@@ -40,6 +40,7 @@ const GROUPS: { title: string; items: [string, string[]][] }[] = [
     title: "Map",
     items: [
       ["New topic", ["N"]],
+      ["New sibling before (left or above)", ["Shift", "Enter"]],
       ["Edit card", ["E"]],
       ["Connect to another topic", ["C"]],
       ["Collapse / expand branch", ["."]],
