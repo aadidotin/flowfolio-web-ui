@@ -52,6 +52,7 @@ const GROUPS: { title: string; items: [string, string[]][] }[] = [
       ["Zoom in / out", ["+ / −"]],
       ["Pan", ["Space", "drag"]],
       ["Multi-select / box select", ["Shift", "click / drag"]],
+      ["Move a card in a straight line", ["Shift", "drag a card"]],
     ],
   },
   {

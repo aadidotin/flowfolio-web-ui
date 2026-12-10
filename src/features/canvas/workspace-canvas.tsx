@@ -38,6 +38,7 @@ import { HierarchyEdge, RelationshipEdge } from "./edges"
 import { buildGraph, type CanvasEdge, type TopicFlowNode } from "./graph"
 import { TopicNode } from "./topic-node"
 import { useCanvasShortcuts } from "./use-canvas-shortcuts"
+import { useAxisLock } from "./use-axis-lock"
 import { relationshipIdFromEdge, useTopicCommands } from "./use-topic-commands"
 
 const nodeTypes: NodeTypes = { topic: TopicNode as NodeTypes[string] }
@@ -113,6 +114,14 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
     )
   }, [graph.edges, selectedEdgeIds])
 
+  // Shift-drag moves cards in a straight line (see use-axis-lock).
+  const showDragPositions = useCallback(
+    (positions: Record<ID, XYPosition>) =>
+      setDragPositions((p) => ({ ...p, ...positions })),
+    []
+  )
+  const axisLock = useAxisLock(showDragPositions)
+
   const onNodesChange = useCallback(
     (changes: NodeChangeset<TopicFlowNode>) => {
       const sizes: Record<ID, { width: number; height: number }> = {}
@@ -124,8 +133,10 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
         else if (c.type === "select") select[c.id] = c.selected
       }
       if (Object.keys(sizes).length) setMeasured((m) => ({ ...m, ...sizes }))
-      if (Object.keys(moves).length)
-        setDragPositions((p) => ({ ...p, ...moves }))
+      if (Object.keys(moves).length) {
+        const shown = axisLock.apply(moves)
+        setDragPositions((p) => ({ ...p, ...shown }))
+      }
       if (Object.keys(select).length) {
         const { selectedTopicIds: current, selectedEdgeIds: edgeIds } =
           useCanvasStore.getState()
@@ -135,7 +146,7 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
         setSelection(next, edgeIds)
       }
     },
-    [setSelection]
+    [setSelection, axisLock]
   )
 
   const onEdgesChange = useCallback(
@@ -184,33 +195,57 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
     [rf]
   )
 
+  const onNodeDragStart: OnNodeDrag<TopicFlowNode> = useCallback(
+    (event, _node, dragged) => axisLock.begin(dragged, event),
+    [axisLock]
+  )
+
+  /** A dragged card where it's shown (Shift-drag locks it to a line). */
+  const shownNode = useCallback(
+    (node: TopicFlowNode): TopicFlowNode => ({
+      ...node,
+      position: axisLock.positionOf(node.id, node.position),
+    }),
+    [axisLock]
+  )
+
   const onNodeDrag: OnNodeDrag<TopicFlowNode> = useCallback(
     (_event, node, dragged) => {
-      const next = dragged.length === 1 ? findDropTarget(node) : null
+      const next = dragged.length === 1 ? findDropTarget(shownNode(node)) : null
       if (useCanvasStore.getState().dropTargetId !== next) setDropTarget(next)
     },
-    [findDropTarget, setDropTarget]
+    [findDropTarget, setDropTarget, shownNode]
   )
 
   const onNodeDragStop: OnNodeDrag<TopicFlowNode> = useCallback(
     (_event, node, dragged) => {
-      const dropTarget = dragged.length === 1 ? findDropTarget(node) : null
+      const dropTarget =
+        dragged.length === 1 ? findDropTarget(shownNode(node)) : null
       setDropTarget(null)
       if (dropTarget) {
         commands.moveTo(node.id, dropTarget)
       } else {
         moveTopics(
-          Object.fromEntries(dragged.map((n) => [n.id, n.position])),
+          Object.fromEntries(dragged.map((n) => [n.id, shownNode(n).position])),
           (id) => rf.getInternalNode(id)?.measured.height
         )
       }
+      axisLock.end()
       setDragPositions((p) => {
         const next = { ...p }
         for (const n of dragged) delete next[n.id]
         return next
       })
     },
-    [moveTopics, findDropTarget, setDropTarget, commands, rf]
+    [
+      moveTopics,
+      findDropTarget,
+      setDropTarget,
+      commands,
+      rf,
+      shownNode,
+      axisLock,
+    ]
   )
 
   // ---- Viewport ----------------------------------------------------------
@@ -310,6 +345,7 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
           edgeTypes={edgeTypes}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
+          onNodeDragStart={onNodeDragStart}
           onNodeDrag={onNodeDrag}
           onNodeDragStop={onNodeDragStop}
           onNodeClick={(_e, node) => {

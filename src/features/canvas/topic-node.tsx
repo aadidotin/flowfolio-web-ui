@@ -153,7 +153,9 @@ export const TopicNode = memo(function TopicNode({
           commands.edit(id)
         }}
         className={cn(
-          "group/topic relative rounded-xl border bg-card text-card-foreground shadow-xs transition-[box-shadow,border-color,transform] duration-150",
+          // nokey: Shift+press on a card drags it (in a straight line)
+          // instead of starting React Flow's Shift selection box.
+          "nokey group/topic relative rounded-xl border bg-card text-card-foreground shadow-xs transition-[box-shadow,border-color,transform] duration-150",
           "hover:border-foreground/20 hover:shadow-md",
           selected &&
             "border-primary/70 shadow-md ring-3 ring-primary/15 hover:border-primary/70",
