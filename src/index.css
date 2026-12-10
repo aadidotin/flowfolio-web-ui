@@ -184,7 +184,9 @@
   --xy-background-color: var(--background);
 }
 .workspace-canvas .react-flow__attribution {
-  opacity: 0.45;
+  opacity: 0;
+  display: none;
+  visibility: hidden;
 }
 .workspace-canvas .react-flow__node:focus-visible {
   outline: none;
