@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/tooltip"
 import type { Workspace } from "@/domain/types"
 import { useIsMobile } from "@/hooks/use-media-query"
+import { useOnlineStatus } from "@/hooks/use-online-status"
 import { useCurrentUser } from "@/features/auth/auth-store"
 import { endSession, signOut } from "@/features/auth/session"
 import { useWorkspaceList } from "@/store/selectors"
@@ -348,6 +349,8 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
   const navigate = useNavigate()
   const requestConfirm = useUIStore((s) => s.requestConfirm)
   const user = useCurrentUser()
+  const online = useOnlineStatus()
+  const status = online ? "Online" : "Offline"
 
   // RequireAuth redirects to /login once the session is cleared.
   async function handleSignOut() {
@@ -375,9 +378,16 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
             "h-10",
             collapsed ? "size-10 justify-center px-0" : "w-full"
           )}
-          aria-label="Account menu"
+          aria-label={`Account menu (${status.toLowerCase()})`}
         >
-          <Avatar className="size-6">
+          {/* Ring: the browser's network status (green online, red offline). */}
+          <Avatar
+            title={status}
+            className={cn(
+              "size-6 ring-2 ring-offset-2 ring-offset-sidebar transition-[box-shadow] duration-300",
+              online ? "ring-emerald-500" : "ring-red-500"
+            )}
+          >
             <AvatarFallback className="bg-primary/15 text-[10px] font-medium text-primary">
               {user.initials}
             </AvatarFallback>
@@ -408,6 +418,16 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
           </div>
           <div className="truncate text-xs text-muted-foreground">
             {user.email}
+          </div>
+          <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span
+              aria-hidden
+              className={cn(
+                "size-2 rounded-full",
+                online ? "bg-emerald-500" : "bg-red-500"
+              )}
+            />
+            {status}
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
