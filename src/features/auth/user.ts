@@ -7,6 +7,8 @@ export interface CurrentUser {
   firstName: string
   initials: string
   createdAt: number
+  /** False until the account confirms its email. */
+  emailVerified: boolean
 }
 
 export function toCurrentUser(user: UserRead): CurrentUser {
@@ -17,6 +19,7 @@ export function toCurrentUser(user: UserRead): CurrentUser {
     firstName: user.full_name.trim().split(/\s+/)[0] ?? "",
     initials: initials(user.full_name),
     createdAt: Date.parse(user.created_at),
+    emailVerified: user.email_verified ?? true,
   }
 }
 

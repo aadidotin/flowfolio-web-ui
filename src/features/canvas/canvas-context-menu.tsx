@@ -92,10 +92,13 @@ function ColorSubmenu({ onPick }: { onPick: (c: ColorToken | null) => void }) {
 export function CanvasContextMenu({
   commands,
   onFitView,
+  editable = true,
   children,
 }: {
   commands: TopicCommands
   onFitView: () => void
+  /** False in a view-only workspace: only reading items are offered. */
+  editable?: boolean
   children: ReactNode
 }) {
   const rf = useReactFlow()
@@ -116,7 +119,9 @@ export function CanvasContextMenu({
       relationshipIdFromEdge(
         el.closest<HTMLElement>(".react-flow__edge")?.dataset.id ?? ""
       )
-    if (relId) {
+    if (relId && !editable) {
+      e.preventDefault() // nothing a viewer can do to a connection
+    } else if (relId) {
       canvas.setSelection([], [relationshipEdgeId(relId)])
       canvas.setEditingRelationship(null)
       setTarget({ kind: "relationship", relationshipId: relId })
@@ -144,10 +149,18 @@ export function CanvasContextMenu({
       </ContextMenuTrigger>
       <ContextMenuContent className="w-56">
         {target?.kind === "topic" && target.ids.length > 1 && (
-          <MultiTopicItems ids={target.ids} commands={commands} />
+          <MultiTopicItems
+            ids={target.ids}
+            commands={commands}
+            editable={editable}
+          />
         )}
         {target?.kind === "topic" && target.ids.length <= 1 && (
-          <TopicItems topicId={target.topicId} commands={commands} />
+          <TopicItems
+            topicId={target.topicId}
+            commands={commands}
+            editable={editable}
+          />
         )}
         {target?.kind === "relationship" && (
           <RelationshipItems
@@ -157,19 +170,23 @@ export function CanvasContextMenu({
         )}
         {target?.kind === "pane" && (
           <>
-            <ContextMenuItem
-              onSelect={() => commands.createIndependent(target.at)}
-            >
-              <PlusIcon /> New topic here
-            </ContextMenuItem>
-            <ContextMenuItem
-              disabled={!commands.canPaste()}
-              onSelect={() => commands.paste({ at: target.at })}
-            >
-              <ClipboardPasteIcon /> Paste
-              <ContextMenuShortcut>{MOD_KEY}V</ContextMenuShortcut>
-            </ContextMenuItem>
-            <ContextMenuSeparator />
+            {editable && (
+              <>
+                <ContextMenuItem
+                  onSelect={() => commands.createIndependent(target.at)}
+                >
+                  <PlusIcon /> New topic here
+                </ContextMenuItem>
+                <ContextMenuItem
+                  disabled={!commands.canPaste()}
+                  onSelect={() => commands.paste({ at: target.at })}
+                >
+                  <ClipboardPasteIcon /> Paste
+                  <ContextMenuShortcut>{MOD_KEY}V</ContextMenuShortcut>
+                </ContextMenuItem>
+                <ContextMenuSeparator />
+              </>
+            )}
             <ContextMenuItem onSelect={commands.selectAll}>
               <SquareDashedMousePointerIcon /> Select all
               <ContextMenuShortcut>{MOD_KEY}A</ContextMenuShortcut>
@@ -178,9 +195,11 @@ export function CanvasContextMenu({
               <MaximizeIcon /> Fit to screen
               <ContextMenuShortcut>⇧1</ContextMenuShortcut>
             </ContextMenuItem>
-            <ContextMenuItem onSelect={commands.tidy}>
-              <LayoutGridIcon /> Tidy layout
-            </ContextMenuItem>
+            {editable && (
+              <ContextMenuItem onSelect={commands.tidy}>
+                <LayoutGridIcon /> Tidy layout
+              </ContextMenuItem>
+            )}
           </>
         )}
       </ContextMenuContent>
@@ -191,9 +210,11 @@ export function CanvasContextMenu({
 function TopicItems({
   topicId,
   commands,
+  editable,
 }: {
   topicId: ID
   commands: TopicCommands
+  editable: boolean
 }) {
   const topic = useKnowledgeStore((s) => s.topics[topicId])
   const siblingInfo = useKnowledgeStore(
@@ -210,6 +231,29 @@ function TopicItems({
   )
   if (!topic) return null
   const { index, count, children } = siblingInfo
+
+  const fold = children > 0 && (
+    <ContextMenuItem onSelect={() => commands.toggleCollapsed(topicId)}>
+      {topic.collapsed ? <ChevronsUpDownIcon /> : <ChevronsDownUpIcon />}
+      {topic.collapsed ? "Expand branch" : "Collapse branch"}
+    </ContextMenuItem>
+  )
+  if (!editable)
+    return (
+      <>
+        <ContextMenuItem
+          onSelect={() => commands.openDetails(topicId, "notes")}
+        >
+          <PanelRightIcon /> Open notes & details
+          <ContextMenuShortcut>I</ContextMenuShortcut>
+        </ContextMenuItem>
+        <ContextMenuItem onSelect={() => commands.copy([topicId])}>
+          <CopyIcon /> Copy
+          <ContextMenuShortcut>{MOD_KEY}C</ContextMenuShortcut>
+        </ContextMenuItem>
+        {fold}
+      </>
+    )
 
   return (
     <>
@@ -290,12 +334,7 @@ function TopicItems({
         <ArrowDownIcon /> Move down
         <ContextMenuShortcut>{MOD_KEY}↓</ContextMenuShortcut>
       </ContextMenuItem>
-      {children > 0 && (
-        <ContextMenuItem onSelect={() => commands.toggleCollapsed(topicId)}>
-          {topic.collapsed ? <ChevronsUpDownIcon /> : <ChevronsDownUpIcon />}
-          {topic.collapsed ? "Expand branch" : "Collapse branch"}
-        </ContextMenuItem>
-      )}
+      {fold}
       <ContextMenuSeparator />
       <ContextMenuItem
         variant="destructive"
@@ -311,16 +350,18 @@ function TopicItems({
 function MultiTopicItems({
   ids,
   commands,
+  editable,
 }: {
   ids: ID[]
   commands: TopicCommands
+  editable: boolean
 }) {
   return (
     <>
       <div className="px-2 py-1.5 text-xs text-muted-foreground">
         {ids.length} topics selected
       </div>
-      <ColorSubmenu onPick={(c) => commands.setColor(ids, c)} />
+      {editable && <ColorSubmenu onPick={(c) => commands.setColor(ids, c)} />}
       <ContextMenuItem onSelect={() => commands.copy(ids)}>
         <CopyIcon /> Copy
         <ContextMenuShortcut>{MOD_KEY}C</ContextMenuShortcut>
@@ -331,14 +372,18 @@ function MultiTopicItems({
         <SquareDashedMousePointerIcon /> Clear selection
         <ContextMenuShortcut>Esc</ContextMenuShortcut>
       </ContextMenuItem>
-      <ContextMenuSeparator />
-      <ContextMenuItem
-        variant="destructive"
-        onSelect={() => commands.remove(ids)}
-      >
-        <Trash2Icon /> Delete {ids.length} topics
-        <ContextMenuShortcut>Del</ContextMenuShortcut>
-      </ContextMenuItem>
+      {editable && (
+        <>
+          <ContextMenuSeparator />
+          <ContextMenuItem
+            variant="destructive"
+            onSelect={() => commands.remove(ids)}
+          >
+            <Trash2Icon /> Delete {ids.length} topics
+            <ContextMenuShortcut>Del</ContextMenuShortcut>
+          </ContextMenuItem>
+        </>
+      )}
     </>
   )
 }

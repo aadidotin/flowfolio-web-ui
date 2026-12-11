@@ -4,6 +4,7 @@ import {
   PlusIcon,
   SearchIcon,
   StarIcon,
+  UsersIcon,
 } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 
@@ -17,7 +18,7 @@ import { loadWorkspaceList, useWorkspaceListStatus } from "@/data/loaders"
 import { useWorkspaceList } from "@/store/selectors"
 import { useUIStore } from "@/store/ui-store"
 
-type Filter = "active" | "starred" | "archived"
+type Filter = "active" | "shared" | "starred" | "archived"
 type Sort = "updated" | "name" | "created"
 
 const COPY: Record<
@@ -34,6 +35,12 @@ const COPY: Record<
     empty: "No workspaces yet",
     emptyText: "Create a workspace to start organizing your knowledge.",
     icon: LayoutGridIcon,
+  },
+  shared: {
+    title: "Shared with me",
+    empty: "Nothing shared with you yet",
+    emptyText: "When someone invites you, the workspace appears here.",
+    icon: UsersIcon,
   },
   starred: {
     title: "Starred",
@@ -85,7 +92,7 @@ export function WorkspaceListPage({ filter }: { filter: Filter }) {
     <Page
       title={copy.title}
       actions={
-        filter !== "archived" && (
+        (filter === "active" || filter === "starred") && (
           <Button size="sm" onClick={() => openCreate()}>
             <PlusIcon /> New workspace
           </Button>

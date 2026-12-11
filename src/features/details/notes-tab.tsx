@@ -15,8 +15,11 @@ import { plainText } from "@/lib/text"
 import { timeAgo, useNow } from "@/lib/time"
 import { useKnowledgeStore } from "@/store/knowledge-store"
 import { ContentGate } from "./content-gate"
+import { useCanEdit } from "@/features/workspace/use-can-edit"
+import { NoteConflictBanner } from "./note-conflict-banner"
 import { NoteEditor } from "./note-editor"
 import { useTopicNotes } from "./use-topic-content"
+import { usePersonName } from "@/features/members/person-name"
 
 export function NotesTab({ topic }: { topic: Topic }) {
   return (
@@ -29,6 +32,7 @@ export function NotesTab({ topic }: { topic: Topic }) {
 function NotesList({ topic }: { topic: Topic }) {
   const notes = useTopicNotes(topic.id)
   const addNote = useKnowledgeStore((s) => s.addNote)
+  const editable = useCanEdit(topic.workspaceId)
   const [fresh, setFresh] = useState<string | null>(null)
 
   const create = () => setFresh(addNote(topic.id))
@@ -41,14 +45,18 @@ function NotesList({ topic }: { topic: Topic }) {
         </div>
         <div>
           <p className="text-sm font-medium">No notes yet</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Capture explanations, checklists, code and links for “
-            {topic.title || "this topic"}”.
-          </p>
+          {editable && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              Capture explanations, checklists, code and links for “
+              {topic.title || "this topic"}”.
+            </p>
+          )}
         </div>
-        <Button size="sm" onClick={create}>
-          <PlusIcon /> New note
-        </Button>
+        {editable && (
+          <Button size="sm" onClick={create}>
+            <PlusIcon /> New note
+          </Button>
+        )}
       </div>
     )
   }
@@ -56,26 +64,51 @@ function NotesList({ topic }: { topic: Topic }) {
   return (
     <div className="flex flex-col gap-3">
       {notes.map((note) => (
-        <NoteCard key={note.id} note={note} autoFocus={note.id === fresh} />
+        <NoteCard
+          key={note.id}
+          note={note}
+          autoFocus={note.id === fresh}
+          editable={editable}
+        />
       ))}
-      <Button
-        variant="outline"
-        size="sm"
-        className="self-start"
-        onClick={create}
-      >
-        <PlusIcon /> New note
-      </Button>
+      {editable && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="self-start"
+          onClick={create}
+        >
+          <PlusIcon /> New note
+        </Button>
+      )}
     </div>
   )
 }
 
-function NoteCard({ note, autoFocus }: { note: Note; autoFocus: boolean }) {
+function NoteCard({
+  note,
+  autoFocus,
+  editable,
+}: {
+  note: Note
+  autoFocus: boolean
+  editable: boolean
+}) {
   const updateNote = useKnowledgeStore((s) => s.updateNote)
   const deleteNote = useKnowledgeStore((s) => s.deleteNote)
   const [title, setTitle] = useState(note.title)
+  // The title changed elsewhere (their copy of a note, undo): show it.
+  const [shownTitle, setShownTitle] = useState(note.title)
+  if (note.title !== shownTitle) {
+    setShownTitle(note.title)
+    setTitle(note.title)
+  }
   const [open, setOpen] = useState(true)
   const now = useNow()
+  const workspaceId = useKnowledgeStore(
+    (s) => s.topics[note.topicId]?.workspaceId ?? ""
+  )
+  const editedBy = usePersonName(workspaceId, note.updatedBy)
 
   const remove = () => {
     const { restore } = deleteNote(note.id)
@@ -115,28 +148,37 @@ function NoteCard({ note, autoFocus }: { note: Note; autoFocus: boolean }) {
             updateNote(note.id, { title: title.trim() })
           }
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+          readOnly={!editable}
           placeholder="Untitled note"
           aria-label="Note title"
           maxLength={120}
           className="h-7 min-w-0 flex-1 rounded bg-transparent px-1 text-sm font-medium outline-none placeholder:text-muted-foreground/70 focus-visible:bg-muted/60"
         />
-        <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+        <span
+          title={editedBy ? `Edited by ${editedBy}` : undefined}
+          className="max-w-[45%] shrink-0 truncate text-[11px] text-muted-foreground tabular-nums"
+        >
+          {editedBy && `Edited by ${editedBy} · `}
           {timeAgo(note.updatedAt, now)}
         </span>
-        <button
-          type="button"
-          aria-label="Delete note"
-          onClick={remove}
-          className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-        >
-          <Trash2Icon className="size-3.5" />
-        </button>
+        {editable && (
+          <button
+            type="button"
+            aria-label="Delete note"
+            onClick={remove}
+            className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+          >
+            <Trash2Icon className="size-3.5" />
+          </button>
+        )}
       </header>
+      <NoteConflictBanner noteId={note.id} workspaceId={workspaceId} />
       {open ? (
         <div className="px-3 pt-1 pb-2">
           <NoteEditor
             content={note.content}
             autoFocus={autoFocus}
+            editable={editable}
             onChange={(content) => updateNote(note.id, { content })}
           />
         </div>

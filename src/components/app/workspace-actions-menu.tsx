@@ -3,6 +3,7 @@ import {
   ArchiveRestoreIcon,
   CopyIcon,
   ExternalLinkIcon,
+  LogOutIcon,
   PencilIcon,
   StarIcon,
   StarOffIcon,
@@ -20,7 +21,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import type { Workspace } from "@/domain/types"
+import { leaveWorkspace } from "@/features/members/members-api"
+import { loadMembers, membersOf } from "@/features/members/members-store"
 import { useKnowledgeStore } from "@/store/knowledge-store"
+import { canEdit, isShared } from "@/store/permissions"
 import { useUIStore } from "@/store/ui-store"
 
 export function useWorkspaceActions(workspace: Workspace) {
@@ -61,11 +65,42 @@ export function useWorkspaceActions(workspace: Workspace) {
       store().setArchived(workspace.id, false)
       toast.success(`Restored “${workspace.name}”`)
     },
-    remove: (afterDelete?: () => void) =>
+    leave: () =>
+      requestConfirm({
+        title: `Leave “${workspace.name}”?`,
+        description: "You'll lose access until you're invited again.",
+        confirmLabel: "Leave workspace",
+        destructive: true,
+        onConfirm: async () => {
+          try {
+            await leaveWorkspace(workspace.id)
+          } catch (error) {
+            toast.error(`Couldn't leave “${workspace.name}”`, {
+              description: error instanceof Error ? error.message : undefined,
+            })
+            return
+          }
+          navigate("/shared")
+          store().forgetWorkspace(workspace.id)
+          toast(`You left “${workspace.name}”`)
+        },
+      }),
+    remove: async (afterDelete?: () => void) => {
+      // Others lose it too: say who.
+      let others: string[] = []
+      if (workspace.memberCount > 1) {
+        await loadMembers(workspace.id)
+        others = membersOf(workspace.id)
+          .filter((m) => m.role !== "owner")
+          .map((m) => m.full_name || m.email)
+      }
+      const everything =
+        "permanently deletes the workspace with all of its topics, notes and connections."
       requestConfirm({
         title: `Delete “${workspace.name}”?`,
-        description:
-          "This permanently deletes the workspace with all of its topics, notes and connections.",
+        description: others.length
+          ? `This deletes it for ${listNames(others)} too. It ${everything}`
+          : `This ${everything}`,
         confirmLabel: "Delete workspace",
         destructive: true,
         onConfirm: async () => {
@@ -80,8 +115,15 @@ export function useWorkspaceActions(workspace: Workspace) {
           afterDelete?.()
           toast(`Deleted “${workspace.name}”`)
         },
-      }),
+      })
+    },
   }
+}
+
+/** "Sam", "Sam and Priya", "Sam, Priya and Lee". */
+function listNames(names: string[]) {
+  if (names.length < 2) return names.join("")
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`
 }
 
 export function WorkspaceActionsMenu({
@@ -138,9 +180,12 @@ export function WorkspaceActionsMenu({
             {workspace.starred ? "Unstar" : "Star"}
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem onSelect={actions.duplicate}>
-          <CopyIcon /> Duplicate
-        </DropdownMenuItem>
+        {/* The server lets only editors copy a workspace. */}
+        {canEdit(workspace.role) && (
+          <DropdownMenuItem onSelect={actions.duplicate}>
+            <CopyIcon /> Duplicate
+          </DropdownMenuItem>
+        )}
         {workspace.archived ? (
           <DropdownMenuItem onSelect={actions.restore}>
             <ArchiveRestoreIcon /> Restore
@@ -151,12 +196,18 @@ export function WorkspaceActionsMenu({
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />
-        <DropdownMenuItem
-          variant="destructive"
-          onSelect={() => actions.remove(onDeleted)}
-        >
-          <Trash2Icon /> Delete
-        </DropdownMenuItem>
+        {isShared(workspace) ? (
+          <DropdownMenuItem variant="destructive" onSelect={actions.leave}>
+            <LogOutIcon /> Leave workspace
+          </DropdownMenuItem>
+        ) : (
+          <DropdownMenuItem
+            variant="destructive"
+            onSelect={() => void actions.remove(onDeleted)}
+          >
+            <Trash2Icon /> Delete
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

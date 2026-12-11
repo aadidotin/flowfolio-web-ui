@@ -2,9 +2,10 @@
  * Reading from the API into the store. Writes go through the change queue
  * (src/sync/queue.ts); nothing loaded here is sent back.
  */
+import { toast } from "sonner"
 import { create } from "zustand"
 
-import type { ID } from "@/domain/types"
+import type { ID, Note } from "@/domain/types"
 import { request } from "@/lib/api/client"
 import { ApiError, isAbort } from "@/lib/api/errors"
 import type {
@@ -19,9 +20,14 @@ import type {
   WorkspaceRead,
 } from "@/lib/api/types"
 import { toServer } from "@/sync/ids"
-import { hasPending, waitUntilIdle } from "@/sync/queue"
+import { dropWorkspaceOps, hasPending, waitUntilIdle } from "@/sync/queue"
 import { useKnowledgeStore } from "@/store/knowledge-store"
 import { useUIStore } from "@/store/ui-store"
+import { loadMembers } from "@/features/members/members-store"
+import {
+  conflictedNote,
+  useNoteConflicts,
+} from "@/features/details/note-conflicts"
 import { fromApi } from "./mappers"
 
 const store = () => useKnowledgeStore.getState()
@@ -135,6 +141,7 @@ export async function openWorkspace(workspaceId: ID, signal?: AbortSignal) {
         : "loading",
   })
   store().markOpened(workspaceId)
+  void loadMembers(workspaceId)
   const id = toServer(workspaceId)
   if (id)
     void request<WorkspaceRead>(`/v1/workspaces/${id}/open`, {
@@ -153,6 +160,41 @@ export async function openWorkspace(workspaceId: ID, signal?: AbortSignal) {
     const notFound = error instanceof ApiError && error.status === 404
     useOpenWorkspace.setState({ state: notFound ? "not-found" : "error" })
   }
+}
+
+/**
+ * Fetches a workspace's record again (my role, its member count). A 404
+ * means I'm no longer a member: see `lostAccess`.
+ */
+export async function refreshWorkspaceRecord(workspaceId: ID): Promise<void> {
+  const id = toServer(workspaceId)
+  if (!id) return
+  try {
+    const w = await request<WorkspaceRead>(`/v1/workspaces/${id}`)
+    store().upsertWorkspace(fromApi.workspace(w))
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404)
+      lostAccess(workspaceId)
+  }
+}
+
+/**
+ * I was removed from a workspace (or it was deleted): leave it if it's open,
+ * say so, and forget it and its unsent changes.
+ */
+export function lostAccess(workspaceId: ID) {
+  const workspace = store().workspaces[workspaceId]
+  if (!workspace) return
+  dropWorkspaceOps(workspaceId)
+  if (useOpenWorkspace.getState().workspaceId === workspaceId) {
+    closeWorkspace()
+    // (Imported late: the router imports the pages, which import this.)
+    void import("@/router").then(({ router }) => router.navigate("/"))
+  }
+  toast(`You no longer have access to “${workspace.name}”`, {
+    duration: 8000,
+  })
+  store().forgetWorkspace(workspaceId)
 }
 
 /** Reloads the open workspace (after a refused change, or another tab's). */
@@ -191,7 +233,7 @@ export function loadTopicContent(topicId: ID): Promise<void> {
         loadedTopics.add(topicId)
         store().setTopicContent(
           topicId,
-          notes.items.map(fromApi.note),
+          notes.items.map(keepConflicted),
           attachments.items.map(fromApi.attachment)
         )
       })
@@ -199,6 +241,18 @@ export function loadTopicContent(topicId: ID): Promise<void> {
     topicRequests.set(topicId, pending)
   }
   return pending
+}
+
+/**
+ * A note whose save was refused stays as I have it (my text, and the version
+ * my text is based on) until I choose; the server's copy becomes "theirs".
+ */
+function keepConflicted(n: NoteRead): Note {
+  const server = fromApi.note(n)
+  const mine = conflictedNote(server, store().notes[server.id])
+  if (!mine) return server
+  useNoteConflicts.getState().refreshTheirs(server.id, n)
+  return mine
 }
 
 export const isTopicContentLoaded = (topicId: ID) => loadedTopics.has(topicId)

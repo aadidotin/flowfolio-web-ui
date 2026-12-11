@@ -10,7 +10,7 @@
  */
 import type { KnowledgeData, Topic } from "@/domain/types"
 import { compact } from "@/data/mappers"
-import { enqueue } from "./queue"
+import { enqueue, type Op } from "./queue"
 
 /** Note text waits for a pause in typing, but never longer than this. */
 const NOTE_TYPING_DELAY_MS = 1500
@@ -30,13 +30,15 @@ function patch(
   workspaceId: string | null,
   body: Record<string, unknown>,
   label: string,
-  timing: { delayMs?: number; maxWaitMs?: number } = {}
+  timing: { delayMs?: number; maxWaitMs?: number } = {},
+  meta?: Op["meta"]
 ) {
   if (!Object.keys(body).length) return
   enqueue({
     method: "PATCH",
     path,
     body,
+    meta,
     key: `PATCH ${path}`,
     mergeAs: "fields",
     workspaceId,
@@ -112,7 +114,14 @@ export function syncChanges(prev: KnowledgeData, next: KnowledgeData) {
     for (const [a, b] of pairs(prev.notes, next.notes)) {
       const workspaceId = next.topics[b.topicId]?.workspaceId ?? null
       if (a.title !== b.title)
-        patch(`/v1/notes/${b.id}`, workspaceId, { title: b.title }, "Edit note")
+        patch(
+          `/v1/notes/${b.id}`,
+          workspaceId,
+          { title: b.title },
+          "Edit note",
+          {},
+          { noteId: b.id }
+        )
       if (!same(a.content, b.content))
         patch(
           `/v1/notes/${b.id}`,
@@ -122,7 +131,8 @@ export function syncChanges(prev: KnowledgeData, next: KnowledgeData) {
           {
             delayMs: NOTE_TYPING_DELAY_MS,
             maxWaitMs: NOTE_MAX_WAIT_MS,
-          }
+          },
+          { noteId: b.id }
         )
     }
   }

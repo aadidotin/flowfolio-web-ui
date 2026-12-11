@@ -50,6 +50,7 @@ import { useCanvasStore } from "@/store/canvas-store"
 import { useKnowledgeStore } from "@/store/knowledge-store"
 import { useWorkspaceTopics } from "@/store/selectors"
 import { useUIStore } from "@/store/ui-store"
+import { useCanEdit } from "@/features/workspace/use-can-edit"
 
 const INDENT = 20
 
@@ -75,6 +76,7 @@ export function OutlineView({
   commands: TopicCommands
 }) {
   const topics = useWorkspaceTopics(workspaceId)
+  const editable = useCanEdit(workspaceId)
   const tags = useKnowledgeStore((s) => s.tags)
   const relationships = useKnowledgeStore((s) => s.relationships)
   const setCollapsed = useKnowledgeStore((s) => s.setCollapsed)
@@ -266,6 +268,13 @@ export function OutlineView({
       return
     }
     const t = row.topic
+    // A viewer moves around and folds; the rest changes the map.
+    const changes =
+      e.altKey ||
+      (mod && e.key.toLowerCase() === "d") ||
+      (!mod &&
+        ["Enter", "Tab", "F2", "Delete", "Backspace", "m", "M"].includes(e.key))
+    if (changes && !editable) return
     if (e.altKey) {
       if (e.key === "ArrowUp")
         return run(() => (commands.shiftOrder(t.id, -1), focusRow(t.id)))
@@ -376,11 +385,17 @@ export function OutlineView({
         <EmptyState
           icon={ListTreeIcon}
           title="This workspace is empty"
-          description="Add a first topic, then press Tab for subtopics and Enter for siblings."
+          description={
+            editable
+              ? "Add a first topic, then press Tab for subtopics and Enter for siblings."
+              : "Nobody has added a topic yet."
+          }
           action={
-            <Button onClick={() => addRoot()}>
-              <PlusIcon /> Add topic
-            </Button>
+            editable && (
+              <Button onClick={() => addRoot()}>
+                <PlusIcon /> Add topic
+              </Button>
+            )
           }
         />
       </div>
@@ -462,9 +477,11 @@ export function OutlineView({
         >
           <ChevronsDownUpIcon />
         </Button>
-        <Button size="sm" variant="outline" onClick={() => addRoot()}>
-          <PlusIcon /> Topic
-        </Button>
+        {editable && (
+          <Button size="sm" variant="outline" onClick={() => addRoot()}>
+            <PlusIcon /> Topic
+          </Button>
+        )}
       </div>
 
       {q && rows.length === 0 && (
@@ -501,6 +518,7 @@ export function OutlineView({
             menuOpen={menuFor === row.topic.id}
             onMenuOpenChange={(o) => setMenuFor(o ? row.topic.id : null)}
             commands={commands}
+            editable={editable}
             onSelect={() => select(row.topic.id, false)}
             onToggle={() => setCollapsed([row.topic.id], row.expanded)}
             onIndent={() => indent(row.topic)}
@@ -514,7 +532,7 @@ export function OutlineView({
         ))}
       </div>
 
-      {!q && (
+      {!q && editable && (
         <button
           type="button"
           onClick={() => addRoot()}
@@ -524,15 +542,22 @@ export function OutlineView({
         </button>
       )}
 
-      <p className="mt-6 text-xs text-muted-foreground">
-        <kbd className="font-sans">↑↓</kbd> move ·{" "}
-        <kbd className="font-sans">←→</kbd> collapse/expand ·{" "}
-        <kbd className="font-sans">Enter</kbd> sibling ·{" "}
-        <kbd className="font-sans">Tab</kbd> subtopic ·{" "}
-        <kbd className="font-sans">F2</kbd> rename ·{" "}
-        <kbd className="font-sans">Alt+arrows</kbd> reorder &amp; indent · drag
-        rows to rearrange
-      </p>
+      {!editable ? (
+        <p className="mt-6 text-xs text-muted-foreground">
+          <kbd className="font-sans">↑↓</kbd> move ·{" "}
+          <kbd className="font-sans">←→</kbd> collapse/expand
+        </p>
+      ) : (
+        <p className="mt-6 text-xs text-muted-foreground">
+          <kbd className="font-sans">↑↓</kbd> move ·{" "}
+          <kbd className="font-sans">←→</kbd> collapse/expand ·{" "}
+          <kbd className="font-sans">Enter</kbd> sibling ·{" "}
+          <kbd className="font-sans">Tab</kbd> subtopic ·{" "}
+          <kbd className="font-sans">F2</kbd> rename ·{" "}
+          <kbd className="font-sans">Alt+arrows</kbd> reorder &amp; indent ·
+          drag rows to rearrange
+        </p>
+      )}
     </div>
   )
 }
@@ -576,6 +601,7 @@ function OutlineRow({
   menuOpen,
   onMenuOpenChange,
   commands,
+  editable,
   onSelect,
   onToggle,
   onIndent,
@@ -601,6 +627,7 @@ function OutlineRow({
   menuOpen: boolean
   onMenuOpenChange: (open: boolean) => void
   commands: TopicCommands
+  editable: boolean
   onSelect: () => void
   onToggle: () => void
   onIndent: () => void
@@ -626,16 +653,16 @@ function OutlineRow({
       aria-selected={selected}
       data-row-id={t.id}
       tabIndex={focusable ? 0 : -1}
-      draggable={!editing}
+      draggable={editable && !editing}
       onDragStart={onDragStart}
-      onDragOver={onDragOver}
+      onDragOver={editable ? onDragOver : undefined}
       onDrop={(e) => {
         e.preventDefault()
-        onDrop()
+        if (editable) onDrop()
       }}
       onDragEnd={onDragEnd}
       onClick={onSelect}
-      onDoubleClick={() => commands.edit(t.id)}
+      onDoubleClick={() => editable && commands.edit(t.id)}
       onContextMenu={(e) => {
         e.preventDefault()
         onSelect()
@@ -789,19 +816,21 @@ function OutlineRow({
             (menuOpen || active) && "opacity-100"
           )}
         >
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-label={`Add subtopic to ${t.title}`}
-            title="Add subtopic (Tab)"
-            onClick={(e) => {
-              e.stopPropagation()
-              commands.createChild(t.id)
-            }}
-            className="flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-background hover:text-foreground"
-          >
-            <PlusIcon className="size-3.5" />
-          </button>
+          {editable && (
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label={`Add subtopic to ${t.title}`}
+              title="Add subtopic (Tab)"
+              onClick={(e) => {
+                e.stopPropagation()
+                commands.createChild(t.id)
+              }}
+              className="flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-background hover:text-foreground"
+            >
+              <PlusIcon className="size-3.5" />
+            </button>
+          )}
           <DropdownMenu open={menuOpen} onOpenChange={onMenuOpenChange}>
             <DropdownMenuTrigger asChild>
               <button
@@ -819,51 +848,69 @@ function OutlineRow({
               className="w-52"
               onCloseAutoFocus={(e) => e.preventDefault()}
             >
-              <DropdownMenuItem onSelect={() => commands.createChild(t.id)}>
-                <PlusIcon /> Add subtopic{" "}
-                <DropdownMenuShortcut>Tab</DropdownMenuShortcut>
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => commands.createSibling(t.id)}>
-                <CornerDownRightIcon /> Add sibling{" "}
-                <DropdownMenuShortcut>Enter</DropdownMenuShortcut>
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => commands.edit(t.id)}>
-                <PencilIcon /> Rename{" "}
-                <DropdownMenuShortcut>F2</DropdownMenuShortcut>
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => commands.openDetails(t.id)}>
-                <PanelRightIcon /> Open details{" "}
-                <DropdownMenuShortcut>I</DropdownMenuShortcut>
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={onShowOnMap}>
-                <MapIcon /> Show on map
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={onIndent}>
-                <IndentIncreaseIcon /> Indent{" "}
-                <DropdownMenuShortcut>Alt →</DropdownMenuShortcut>
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={onOutdent} disabled={!t.parentId}>
-                <IndentDecreaseIcon /> Outdent{" "}
-                <DropdownMenuShortcut>Alt ←</DropdownMenuShortcut>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => useCanvasStore.getState().setMovingTopic(t.id)}
-              >
-                <MoveIcon /> Move to…{" "}
-                <DropdownMenuShortcut>M</DropdownMenuShortcut>
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => commands.duplicate(t.id)}>
-                <CopyIcon /> Duplicate
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                onSelect={() => commands.remove([t.id])}
-              >
-                <Trash2Icon /> Delete{" "}
-                <DropdownMenuShortcut>Del</DropdownMenuShortcut>
-              </DropdownMenuItem>
+              {!editable ? (
+                <>
+                  <DropdownMenuItem onSelect={() => commands.openDetails(t.id)}>
+                    <PanelRightIcon /> Open details{" "}
+                    <DropdownMenuShortcut>I</DropdownMenuShortcut>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={onShowOnMap}>
+                    <MapIcon /> Show on map
+                  </DropdownMenuItem>
+                </>
+              ) : (
+                <>
+                  <DropdownMenuItem onSelect={() => commands.createChild(t.id)}>
+                    <PlusIcon /> Add subtopic{" "}
+                    <DropdownMenuShortcut>Tab</DropdownMenuShortcut>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => commands.createSibling(t.id)}
+                  >
+                    <CornerDownRightIcon /> Add sibling{" "}
+                    <DropdownMenuShortcut>Enter</DropdownMenuShortcut>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => commands.edit(t.id)}>
+                    <PencilIcon /> Rename{" "}
+                    <DropdownMenuShortcut>F2</DropdownMenuShortcut>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => commands.openDetails(t.id)}>
+                    <PanelRightIcon /> Open details{" "}
+                    <DropdownMenuShortcut>I</DropdownMenuShortcut>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={onShowOnMap}>
+                    <MapIcon /> Show on map
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={onIndent}>
+                    <IndentIncreaseIcon /> Indent{" "}
+                    <DropdownMenuShortcut>Alt →</DropdownMenuShortcut>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={onOutdent} disabled={!t.parentId}>
+                    <IndentDecreaseIcon /> Outdent{" "}
+                    <DropdownMenuShortcut>Alt ←</DropdownMenuShortcut>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      useCanvasStore.getState().setMovingTopic(t.id)
+                    }
+                  >
+                    <MoveIcon /> Move to…{" "}
+                    <DropdownMenuShortcut>M</DropdownMenuShortcut>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => commands.duplicate(t.id)}>
+                    <CopyIcon /> Duplicate
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onSelect={() => commands.remove([t.id])}
+                  >
+                    <Trash2Icon /> Delete{" "}
+                    <DropdownMenuShortcut>Del</DropdownMenuShortcut>
+                  </DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

@@ -38,6 +38,7 @@ import { AttachmentViewer, isPreviewable } from "./attachment-viewer"
 import { ContentGate } from "./content-gate"
 import { Section } from "./overview-tab"
 import { useTopicAttachments } from "./use-topic-content"
+import { useCanEdit } from "@/features/workspace/use-can-edit"
 
 const KINDS: { value: AttachmentKind; label: string; icon: ReactNode }[] = [
   { value: "link", label: "Link", icon: <GlobeIcon /> },
@@ -194,6 +195,7 @@ function Resources({ topic }: { topic: Topic }) {
   const items = useTopicAttachments(topic.id)
   const [adding, setAdding] = useState<AttachmentKind | null>(null)
   const uploads = useUploads(topic.id)
+  const editable = useCanEdit(topic.workspaceId)
   const groups = (["link", "image", "file", "code"] as const).map((kind) => ({
     kind,
     items: items.filter((a) => a.kind === kind),
@@ -204,7 +206,7 @@ function Resources({ topic }: { topic: Topic }) {
 
   return (
     <div className="flex flex-col gap-5">
-      {adding ? (
+      {!editable ? null : adding ? (
         <AddForm
           topicId={topic.id}
           initialKind={adding}
@@ -247,10 +249,12 @@ function Resources({ topic }: { topic: Topic }) {
         <div className="flex flex-col items-center gap-2 py-6 text-center">
           <PaperclipIcon className="size-5 text-muted-foreground" />
           <p className="text-sm font-medium">No references yet</p>
-          <p className="max-w-64 text-xs text-muted-foreground">
-            Attach documentation links, screenshots, files and code snippets to
-            this topic.
-          </p>
+          {editable && (
+            <p className="max-w-64 text-xs text-muted-foreground">
+              Attach documentation links, screenshots, files and code snippets
+              to this topic.
+            </p>
+          )}
         </div>
       )}
 
@@ -325,6 +329,10 @@ function RemoveButton({
   className?: string
 }) {
   const remove = useRemove(item)
+  const workspaceId = useKnowledgeStore(
+    (s) => s.topics[item.topicId]?.workspaceId
+  )
+  if (!useCanEdit(workspaceId)) return null
   return (
     <button
       type="button"

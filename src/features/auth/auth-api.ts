@@ -24,6 +24,17 @@ export const authApi = {
 
   me: () => request<UserRead>("/v1/users/me"),
 
+  /** Confirms the account's email with the 6-digit code that was sent to it. */
+  verifyEmail: (code: string) =>
+    request<UserRead>("/v1/auth/verify-email", {
+      method: "POST",
+      json: { code },
+    }),
+
+  /** Sends a new code (replaces the old one). 429 if asked too soon. */
+  resendCode: () =>
+    request<void>("/v1/auth/verify-email/resend", { method: "POST" }),
+
   updateMe: (patch: { fullName: string }) =>
     request<UserRead>("/v1/users/me", {
       method: "PATCH",

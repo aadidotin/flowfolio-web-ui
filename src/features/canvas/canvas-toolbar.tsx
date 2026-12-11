@@ -71,8 +71,9 @@ export function CanvasToolbar({
   onTidy,
 }: {
   onFitView: () => void
-  onAddTopic: () => void
-  onTidy: () => void
+  /** Left out in a view-only workspace, with the button. */
+  onAddTopic?: () => void
+  onTidy?: () => void
 }) {
   const { zoomIn, zoomOut, zoomTo, setViewport } = useReactFlow()
   const { zoom } = useViewport()
@@ -90,13 +91,19 @@ export function CanvasToolbar({
         aria-label="Canvas controls"
         className="flex items-center gap-0.5 rounded-lg border bg-background/95 p-1 shadow-sm backdrop-blur"
       >
-        <ToolButton label="Add topic" shortcut="N" onClick={onAddTopic}>
-          <SquarePlusIcon />
-        </ToolButton>
-        <ToolButton label="Tidy layout" onClick={onTidy}>
-          <LayoutGridIcon />
-        </ToolButton>
-        <Separator orientation="vertical" className="mx-0.5 h-4!" />
+        {onAddTopic && (
+          <ToolButton label="Add topic" shortcut="N" onClick={onAddTopic}>
+            <SquarePlusIcon />
+          </ToolButton>
+        )}
+        {onTidy && (
+          <ToolButton label="Tidy layout" onClick={onTidy}>
+            <LayoutGridIcon />
+          </ToolButton>
+        )}
+        {(onAddTopic || onTidy) && (
+          <Separator orientation="vertical" className="mx-0.5 h-4!" />
+        )}
         <ToolButton
           label="Zoom out"
           shortcut="−"

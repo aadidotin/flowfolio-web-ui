@@ -265,6 +265,7 @@ export function addTopic(
     attachmentCount: 0,
     createdAt: now,
     updatedAt: now,
+    updatedBy: null, // filled in from the server's copy
   }
   topics[topic.id] = topic
   // Expanding the parent so the new child is visible.

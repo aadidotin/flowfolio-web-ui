@@ -27,6 +27,8 @@ import { loadWorkspaceList, useWorkspaceListStatus } from "@/data/loaders"
 import { NO_FILTERS, useSearch } from "@/data/search"
 import { useWorkspaceList } from "@/store/selectors"
 import { useUIStore } from "@/store/ui-store"
+import { SharedMark } from "@/components/app/shared-mark"
+import { isShared } from "@/store/permissions"
 
 function greeting() {
   const h = new Date().getHours()
@@ -180,6 +182,7 @@ export function DashboardPage() {
                         <span className="min-w-0 flex-1 truncate text-sm">
                           {w.name}
                         </span>
+                        {isShared(w) && <SharedMark />}
                         <StarIcon className="size-3.5 fill-amber-400 text-amber-400" />
                       </Link>
                     </li>

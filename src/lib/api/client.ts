@@ -3,6 +3,7 @@ import {
   refreshAccessToken,
   sessionSignal,
 } from "@/features/auth/session"
+import { CLIENT_ID_HEADER, getTabId } from "@/sync/tab-id"
 import { API_BASE_URL } from "./config"
 import { ApiError } from "./errors"
 import type { ErrorBody } from "./types"
@@ -31,6 +32,17 @@ export interface RequestOptions {
 
 const DEFAULT_TIMEOUT_MS = 30_000
 
+const unverifiedListeners = new Set<() => void>()
+
+/**
+ * Runs `fn` whenever the server refuses a request because the account hasn't
+ * confirmed its email yet (403 `email_unverified`).
+ */
+export function onEmailUnverified(fn: () => void) {
+  unverifiedListeners.add(fn)
+  return () => void unverifiedListeners.delete(fn)
+}
+
 /**
  * Calls the API. Attaches the access token, refreshes and retries once on a
  * 401, and turns every failure into an ApiError. Cancelled requests reject
@@ -51,7 +63,13 @@ export async function request<T>(
     token = await refreshAccessToken() // throws (and signs out) if the session is over
     response = await send(path, options, token)
   }
-  return parse<T>(response, options.responseType ?? "json")
+  try {
+    return await parse<T>(response, options.responseType ?? "json")
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "email_unverified")
+      for (const fn of unverifiedListeners) fn()
+    throw error
+  }
 }
 
 async function send(
@@ -78,6 +96,7 @@ async function send(
     body = options.formData // fetch sets multipart/form-data with the boundary
   }
   if (token) headers.set("Authorization", `Bearer ${token}`)
+  headers.set(CLIENT_ID_HEADER, await getTabId())
 
   const signals: AbortSignal[] = []
   if (options.signal) signals.push(options.signal)

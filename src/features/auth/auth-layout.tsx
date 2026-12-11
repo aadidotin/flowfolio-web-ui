@@ -157,8 +157,10 @@ export function FormAlert({
 }
 
 /** Seconds left on a "too many attempts" lock-out; 0 when free. */
-export function useCooldown() {
-  const [until, setUntil] = useState(0)
+export function useCooldown(initialSeconds = 0) {
+  const [until, setUntil] = useState(() =>
+    initialSeconds > 0 ? Date.now() + initialSeconds * 1000 : 0
+  )
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     if (until <= Date.now()) return

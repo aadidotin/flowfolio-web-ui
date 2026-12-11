@@ -18,10 +18,12 @@ import { chipStyle, colorValue } from "@/domain/colors"
 import { tagsOf } from "@/domain/content-ops"
 import type { Tag, Topic } from "@/domain/types"
 import { ColorSwatches } from "@/features/canvas/topic-node-parts"
+import { useCanEdit } from "@/features/workspace/use-can-edit"
 import type { TopicCommands } from "@/features/canvas/use-topic-commands"
 import { formatDate, timeAgo, useNow } from "@/lib/time"
 import { useKnowledgeStore } from "@/store/knowledge-store"
 import { useTopicChildren } from "./use-topic-content"
+import { usePersonName } from "@/features/members/person-name"
 
 export function Section({
   title,
@@ -52,18 +54,21 @@ export function OverviewTab({
   topic: Topic
   commands: TopicCommands
 }) {
+  const editable = useCanEdit(topic.workspaceId)
   return (
     <div className="flex flex-col gap-6">
       <DescriptionField key={topic.description} topic={topic} />
       <TagsField topic={topic} />
-      <Section title="Color">
-        <div className="[&>div>p]:hidden">
-          <ColorSwatches
-            value={topic.color}
-            onChange={(c) => commands.setColor([topic.id], c)}
-          />
-        </div>
-      </Section>
+      {editable && (
+        <Section title="Color">
+          <div className="[&>div>p]:hidden">
+            <ColorSwatches
+              value={topic.color}
+              onChange={(c) => commands.setColor([topic.id], c)}
+            />
+          </div>
+        </Section>
+      )}
       <Subtopics topic={topic} commands={commands} />
       <Meta topic={topic} commands={commands} />
     </div>
@@ -73,6 +78,15 @@ export function OverviewTab({
 function DescriptionField({ topic }: { topic: Topic }) {
   const [value, setValue] = useState(topic.description)
   const update = useKnowledgeStore((s) => s.updateTopics)
+  const editable = useCanEdit(topic.workspaceId)
+  if (!editable)
+    return (
+      <Section title="Description">
+        <p className="text-sm whitespace-pre-wrap text-muted-foreground">
+          {topic.description || "No description."}
+        </p>
+      </Section>
+    )
   const commit = () => {
     const next = value.trim()
     if (next !== topic.description) update([topic.id], { description: next })
@@ -132,6 +146,7 @@ function TagsField({ topic }: { topic: Topic }) {
   const allTags = useKnowledgeStore((s) => s.tags)
   const setTopicTag = useKnowledgeStore((s) => s.setTopicTag)
   const addTagToTopic = useKnowledgeStore((s) => s.addTagToTopic)
+  const editable = useCanEdit(topic.workspaceId)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   const tags = topic.tagIds.map((id) => allTags[id]).filter(Boolean)
@@ -160,79 +175,86 @@ function TagsField({ topic }: { topic: Topic }) {
           <TagChip
             key={t.id}
             tag={t}
-            onRemove={() => setTopicTag(topic.id, t.id, false)}
+            onRemove={
+              editable ? () => setTopicTag(topic.id, t.id, false) : undefined
+            }
           />
         ))}
-        <Popover open={open} onOpenChange={(o) => (setOpen(o), setQuery(""))}>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              className="inline-flex h-6 items-center gap-1 rounded-full border border-dashed px-2 text-xs text-muted-foreground hover:border-solid hover:bg-muted hover:text-foreground"
+        {!editable && tags.length === 0 && (
+          <span className="text-sm text-muted-foreground">No tags.</span>
+        )}
+        {editable && (
+          <Popover open={open} onOpenChange={(o) => (setOpen(o), setQuery(""))}>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                className="inline-flex h-6 items-center gap-1 rounded-full border border-dashed px-2 text-xs text-muted-foreground hover:border-solid hover:bg-muted hover:text-foreground"
+              >
+                <PlusIcon className="size-3" /> Add tag
+              </button>
+            </PopoverTrigger>
+            <PopoverContent
+              align="start"
+              className="w-56 p-1.5"
+              data-shortcuts-off
             >
-              <PlusIcon className="size-3" /> Add tag
-            </button>
-          </PopoverTrigger>
-          <PopoverContent
-            align="start"
-            className="w-56 p-1.5"
-            data-shortcuts-off
-          >
-            <input
-              autoFocus
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && q) {
-                  e.preventDefault()
-                  // Exact name → that tag (created if new); otherwise the top match.
-                  if (exact || !matches[0]) add(query)
-                  else add(matches[0].name)
-                }
-              }}
-              placeholder="Find or create a tag"
-              aria-label="Tag name"
-              maxLength={32}
-              className="mb-1 h-8 w-full rounded-md border bg-transparent px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-            />
-            <div
-              role="listbox"
-              aria-label="Tags"
-              className="flex max-h-52 flex-col overflow-y-auto"
-            >
-              {matches.map((t) => (
-                <button
-                  key={t.id}
-                  role="option"
-                  aria-selected={false}
-                  type="button"
-                  onClick={() => add(t.name)}
-                  className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted"
-                >
-                  <span
-                    className="size-2 rounded-full"
-                    style={{ background: colorValue(t.color) }}
-                  />
-                  {t.name}
-                </button>
-              ))}
-              {q && !exact && (
-                <button
-                  type="button"
-                  onClick={() => add(query)}
-                  className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted"
-                >
-                  <TagIcon className="size-3.5 text-muted-foreground" />
-                  Create “{query.trim()}”
-                </button>
-              )}
-              {!q && matches.length === 0 && (
-                <p className="px-2 py-1.5 text-xs text-muted-foreground">
-                  Type to create a tag.
-                </p>
-              )}
-            </div>
-          </PopoverContent>
-        </Popover>
+              <input
+                autoFocus
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && q) {
+                    e.preventDefault()
+                    // Exact name → that tag (created if new); otherwise the top match.
+                    if (exact || !matches[0]) add(query)
+                    else add(matches[0].name)
+                  }
+                }}
+                placeholder="Find or create a tag"
+                aria-label="Tag name"
+                maxLength={32}
+                className="mb-1 h-8 w-full rounded-md border bg-transparent px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+              />
+              <div
+                role="listbox"
+                aria-label="Tags"
+                className="flex max-h-52 flex-col overflow-y-auto"
+              >
+                {matches.map((t) => (
+                  <button
+                    key={t.id}
+                    role="option"
+                    aria-selected={false}
+                    type="button"
+                    onClick={() => add(t.name)}
+                    className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted"
+                  >
+                    <span
+                      className="size-2 rounded-full"
+                      style={{ background: colorValue(t.color) }}
+                    />
+                    {t.name}
+                  </button>
+                ))}
+                {q && !exact && (
+                  <button
+                    type="button"
+                    onClick={() => add(query)}
+                    className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted"
+                  >
+                    <TagIcon className="size-3.5 text-muted-foreground" />
+                    Create “{query.trim()}”
+                  </button>
+                )}
+                {!q && matches.length === 0 && (
+                  <p className="px-2 py-1.5 text-xs text-muted-foreground">
+                    Type to create a tag.
+                  </p>
+                )}
+              </div>
+            </PopoverContent>
+          </Popover>
+        )}
       </div>
     </Section>
   )
@@ -246,6 +268,7 @@ function Subtopics({
   commands: TopicCommands
 }) {
   const children = useTopicChildren(topic.id)
+  const editable = useCanEdit(topic.workspaceId)
   const [draft, setDraft] = useState("")
   const [adding, setAdding] = useState(false)
   const [dragId, setDragId] = useState<string | null>(null)
@@ -278,25 +301,29 @@ function Subtopics({
     <Section
       title={`Subtopics${children.length ? ` · ${children.length}` : ""}`}
       action={
-        <button
-          type="button"
-          onClick={() => setAdding(true)}
-          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-        >
-          <PlusIcon className="size-3.5" /> Add
-        </button>
+        editable && (
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <PlusIcon className="size-3.5" /> Add
+          </button>
+        )
       }
     >
       {children.length === 0 && !adding && (
         <p className="rounded-lg border border-dashed px-3 py-3 text-center text-xs text-muted-foreground">
           No subtopics yet.{" "}
-          <button
-            type="button"
-            className="text-primary hover:underline"
-            onClick={() => setAdding(true)}
-          >
-            Add one
-          </button>
+          {editable && (
+            <button
+              type="button"
+              className="text-primary hover:underline"
+              onClick={() => setAdding(true)}
+            >
+              Add one
+            </button>
+          )}
         </p>
       )}
       {children.length > 0 && (
@@ -327,6 +354,7 @@ function Subtopics({
                 total={children.length}
                 commands={commands}
                 parentId={topic.id}
+                editable={editable}
                 dragging={dragId === child.id}
                 onDragStart={() => setDragId(child.id)}
                 onDragEnd={() => {
@@ -373,6 +401,7 @@ function SubtopicRow({
   total,
   parentId,
   commands,
+  editable,
   dragging,
   onDragStart,
   onDragEnd,
@@ -382,6 +411,7 @@ function SubtopicRow({
   total: number
   parentId: string
   commands: TopicCommands
+  editable: boolean
   dragging: boolean
   onDragStart: () => void
   onDragEnd: () => void
@@ -401,7 +431,7 @@ function SubtopicRow({
 
   return (
     <div
-      draggable={!editing}
+      draggable={editable && !editing}
       onDragStart={(e) => {
         e.dataTransfer.effectAllowed = "move"
         e.dataTransfer.setData("text/plain", child.title)
@@ -409,7 +439,7 @@ function SubtopicRow({
       }}
       onDragEnd={onDragEnd}
       onKeyDown={(e) => {
-        if (editing || !e.altKey) return
+        if (!editable || editing || !e.altKey) return
         if (e.key === "ArrowUp" && index > 0)
           commands.reorder(child.id, parentId, index - 1)
         if (e.key === "ArrowDown" && index < total - 1)
@@ -422,7 +452,10 @@ function SubtopicRow({
     >
       <GripVerticalIcon
         aria-hidden
-        className="size-3.5 shrink-0 cursor-grab text-muted-foreground/50 opacity-0 group-hover/row:opacity-100"
+        className={cn(
+          "size-3.5 shrink-0 cursor-grab text-muted-foreground/50 opacity-0 group-hover/row:opacity-100",
+          !editable && "invisible"
+        )}
       />
       <span className="w-5 shrink-0 text-center text-sm">
         {child.icon ?? (
@@ -451,9 +484,9 @@ function SubtopicRow({
       ) : (
         <button
           type="button"
-          title="Alt+↑/↓ to reorder"
+          title={editable ? "Alt+↑/↓ to reorder" : undefined}
           onClick={() => commands.openDetails(child.id)}
-          onDoubleClick={() => setEditing(true)}
+          onDoubleClick={() => editable && setEditing(true)}
           className="min-w-0 flex-1 truncate rounded px-1 py-1 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
         >
           {child.title || "Untitled"}
@@ -466,14 +499,16 @@ function SubtopicRow({
               {grandchildren}
             </span>
           )}
-          <button
-            type="button"
-            aria-label={`Rename ${child.title}`}
-            onClick={() => setEditing(true)}
-            className="rounded p-1 text-muted-foreground opacity-0 group-hover/row:opacity-100 hover:bg-background hover:text-foreground focus-visible:opacity-100"
-          >
-            <PencilIcon className="size-3.5" />
-          </button>
+          {editable && (
+            <button
+              type="button"
+              aria-label={`Rename ${child.title}`}
+              onClick={() => setEditing(true)}
+              className="rounded p-1 text-muted-foreground opacity-0 group-hover/row:opacity-100 hover:bg-background hover:text-foreground focus-visible:opacity-100"
+            >
+              <PencilIcon className="size-3.5" />
+            </button>
+          )}
           <ChevronRightIcon
             className="size-3.5 text-muted-foreground"
             aria-hidden
@@ -489,6 +524,7 @@ function Meta({ topic, commands }: { topic: Topic; commands: TopicCommands }) {
   const parent = useKnowledgeStore((s) =>
     topic.parentId ? s.topics[topic.parentId] : undefined
   )
+  const editedBy = usePersonName(topic.workspaceId, topic.updatedBy)
   return (
     <Section title="Details">
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
@@ -516,6 +552,11 @@ function Meta({ topic, commands }: { topic: Topic; commands: TopicCommands }) {
           {timeAgo(topic.updatedAt, now)}
         </dd>
       </dl>
+      {editedBy && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          Edited by {editedBy} · {timeAgo(topic.updatedAt, now)}
+        </p>
+      )}
     </Section>
   )
 }

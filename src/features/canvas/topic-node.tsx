@@ -27,6 +27,7 @@ import { useCanvasStore } from "@/store/canvas-store"
 import { useKnowledgeStore } from "@/store/knowledge-store"
 import type { TopicFlowNode } from "./graph"
 import { DetailsEditor, QuickActions, TitleEditor } from "./topic-node-parts"
+import { useCanEdit } from "@/features/workspace/use-can-edit"
 import { useTopicCommands } from "./use-topic-commands"
 
 /**
@@ -98,6 +99,7 @@ export const TopicNode = memo(function TopicNode({
   )
   const toggleCollapsed = useKnowledgeStore((s) => s.toggleCollapsed)
   const commands = useTopicCommands(topic.workspaceId)
+  const editable = useCanEdit(topic.workspaceId)
   const hover = useHoverIntent(id)
   const someoneHovered = useCanvasStore((s) => s.hoveredTopicId !== null)
   const dragInProgress = useCanvasStore((s) => s.dropTargetId !== null)
@@ -113,6 +115,7 @@ export const TopicNode = memo(function TopicNode({
     (clickConnectMode && !connectingFromHere) ||
     (dragConnecting && dragConnectSource !== id)
   const showActions =
+    editable &&
     !clickConnectMode &&
     !dragConnecting &&
     (hover.hovered || (singleSelected && !someoneHovered)) &&
@@ -142,7 +145,9 @@ export const TopicNode = memo(function TopicNode({
         offset={14}
         align="start"
       >
-        {detailsOpen && <DetailsEditor topic={topic} commands={commands} />}
+        {detailsOpen && editable && (
+          <DetailsEditor topic={topic} commands={commands} />
+        )}
       </NodeToolbar>
       <div
         data-active={isActive || undefined}
@@ -150,7 +155,7 @@ export const TopicNode = memo(function TopicNode({
         onMouseLeave={hover.leave}
         onDoubleClick={(e) => {
           e.stopPropagation()
-          commands.edit(id)
+          if (editable) commands.edit(id)
         }}
         className={cn(
           // nokey: Shift+press on a card drags it (in a straight line)
@@ -324,17 +329,22 @@ export const TopicNode = memo(function TopicNode({
         )}
 
         {/* Drag from here to connect this topic to any other topic. */}
-        <Handle
-          type="source"
-          position={Position.Bottom}
-          id="rel-out"
-          title="Drag to connect"
-          aria-label={`Connect ${topic.title} to another topic`}
-          className={cn(
-            "connect-source-handle",
-            (hover.hovered || selected) && !dragging && !editing && "is-visible"
-          )}
-        />
+        {editable && (
+          <Handle
+            type="source"
+            position={Position.Bottom}
+            id="rel-out"
+            title="Drag to connect"
+            aria-label={`Connect ${topic.title} to another topic`}
+            className={cn(
+              "connect-source-handle",
+              (hover.hovered || selected) &&
+                !dragging &&
+                !editing &&
+                "is-visible"
+            )}
+          />
+        )}
 
         {childCount > 0 && (
           <button

@@ -15,6 +15,7 @@ import {
   useCooldown,
 } from "@/features/auth/auth-layout"
 import { completeSignIn } from "@/features/auth/auth-store"
+import { markCodeSent } from "@/features/auth/code-sent"
 import { ApiError, formatWait } from "@/lib/api/errors"
 
 type FieldName = "fullName" | "email" | "password" | "confirm"
@@ -40,8 +41,12 @@ export function RegisterPage() {
   const cooldown = useCooldown()
 
   const next = params.get("next")
+  // From an invite: the email is the invited one and can't be changed.
+  const fromInvite =
+    params.get("invite") === "1" && Boolean(params.get("email"))
   const loginHref = (email?: string) => {
     const q = new URLSearchParams()
+    if (fromInvite) q.set("invite", "1")
     if (email) q.set("email", email)
     if (next) q.set("next", next)
     const s = q.toString()
@@ -84,6 +89,7 @@ export function RegisterPage() {
     setSubmitting(true)
     try {
       await authApi.register({ email, password, fullName })
+      markCodeSent() // the code screen won't ask for another one
     } catch (error) {
       if (!(error instanceof ApiError)) throw error
       if (error.status === 409) setEmailTaken(true)
@@ -125,7 +131,7 @@ export function RegisterPage() {
         <>
           Already have an account?{" "}
           <Link
-            to={loginHref()}
+            to={loginHref(fromInvite ? values.email : undefined)}
             className="font-medium text-foreground underline-offset-4 hover:underline"
           >
             Sign in
@@ -160,9 +166,10 @@ export function RegisterPage() {
 
         <Field
           label="Email"
+          hint={fromInvite ? "The invite was sent to this address." : undefined}
           error={
             errors.email ??
-            (emailTaken && (
+            (emailTaken ? (
               <>
                 An account with this email already exists.{" "}
                 <Link
@@ -172,12 +179,13 @@ export function RegisterPage() {
                   Sign in instead
                 </Link>
               </>
-            ))
+            ) : undefined)
           }
         >
           {(a11y) => (
             <Input
               {...a11y}
+              readOnly={fromInvite}
               type="email"
               name="email"
               autoComplete="email"

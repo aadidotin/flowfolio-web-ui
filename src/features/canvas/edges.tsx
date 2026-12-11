@@ -18,6 +18,7 @@ import { relationshipPath } from "./edge-geometry"
 import type { HierarchyFlowEdge, RelationshipFlowEdge } from "./graph"
 import { RelationshipEditor } from "./relationship-editor"
 import { useTopicCommands } from "./use-topic-commands"
+import { useCanEdit } from "@/features/workspace/use-can-edit"
 
 /** Parent → child connector: a subtle solid curve. */
 export const HierarchyEdge = memo(function HierarchyEdge(
@@ -105,6 +106,7 @@ export const RelationshipEdge = memo(function RelationshipEdge(
     relId ? s.relationships[relId] : undefined
   )
   const commands = useTopicCommands(data?.relationship.workspaceId ?? "")
+  const editable = useCanEdit(data?.relationship.workspaceId)
 
   if (!sourceNode || !targetNode || !data) return null
   const a = rectOf(sourceNode)
@@ -171,7 +173,7 @@ export const RelationshipEdge = memo(function RelationshipEdge(
           {data.label}
         </button>
       </EdgeLabelRenderer>
-      {editing && relationship && (
+      {editing && editable && relationship && (
         <EdgeToolbar
           edgeId={id}
           style={{ zIndex: 2000 }}

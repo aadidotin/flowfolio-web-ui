@@ -47,3 +47,8 @@ export function chipStyle(
     }),
   }
 }
+
+/** A workspace member's colour, from their slot (0–2): never the selection blue. */
+export const MEMBER_COLORS: ColorToken[] = ["violet", "amber", "cyan"]
+export const memberColor = (slot: number | null | undefined) =>
+  colorValue(MEMBER_COLORS[slot ?? 0] ?? "slate")

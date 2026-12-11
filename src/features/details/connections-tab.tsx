@@ -24,6 +24,7 @@ import { useKnowledgeStore } from "@/store/knowledge-store"
 import { useUIStore } from "@/store/ui-store"
 import { Section } from "./overview-tab"
 import { useTopicRelationships } from "./use-topic-content"
+import { useCanEdit } from "@/features/workspace/use-can-edit"
 
 const typeLabel = (r: Relationship) =>
   RELATIONSHIP_TYPES.find((t) => t.value === r.type)?.label ?? "Related to"
@@ -38,6 +39,7 @@ export function ConnectionsTab({
   const rels = useTopicRelationships(topic.id)
   const outgoing = rels.filter((r) => r.sourceId === topic.id)
   const incoming = rels.filter((r) => r.sourceId !== topic.id)
+  const editable = useCanEdit(topic.workspaceId)
 
   const add = () => {
     commands.startConnect(topic.id)
@@ -52,14 +54,18 @@ export function ConnectionsTab({
         </div>
         <div>
           <p className="text-sm font-medium">No connections</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Link this topic to related ideas anywhere in the workspace,
-            regardless of hierarchy.
-          </p>
+          {editable && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              Link this topic to related ideas anywhere in the workspace,
+              regardless of hierarchy.
+            </p>
+          )}
         </div>
-        <Button size="sm" onClick={add}>
-          <PlusIcon /> Add connection
-        </Button>
+        {editable && (
+          <Button size="sm" onClick={add}>
+            <PlusIcon /> Add connection
+          </Button>
+        )}
       </div>
     )
   }
@@ -94,9 +100,16 @@ export function ConnectionsTab({
           </ul>
         </Section>
       )}
-      <Button variant="outline" size="sm" className="self-start" onClick={add}>
-        <PlusIcon /> Add connection
-      </Button>
+      {editable && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="self-start"
+          onClick={add}
+        >
+          <PlusIcon /> Add connection
+        </Button>
+      )}
     </div>
   )
 }
@@ -134,6 +147,7 @@ function ConnectionRow({
   )
   const [editing, setEditing] = useState(false)
   const [label, setLabel] = useState(rel.label)
+  const editable = useCanEdit(rel.workspaceId)
 
   if (!other) return null
   const commit = () => {
@@ -145,7 +159,7 @@ function ConnectionRow({
     useUIStore.getState().setViewMode(self.workspaceId, "map")
     const canvas = useCanvasStore.getState()
     canvas.setSelection([], [relationshipEdgeId(rel.id)])
-    canvas.setEditingRelationship(rel.id)
+    if (editable) canvas.setEditingRelationship(rel.id)
     requestAnimationFrame(() => commands.reveal(other.id))
   }
 
@@ -169,15 +183,17 @@ function ConnectionRow({
           {other.title || "Untitled"}
         </button>
         <div className="flex shrink-0 items-center opacity-0 transition-opacity group-hover/conn:opacity-100 focus-within:opacity-100">
-          <button
-            type="button"
-            aria-label="Edit label"
-            title="Edit label"
-            onClick={() => setEditing(true)}
-            className="rounded p-1 text-muted-foreground hover:bg-background hover:text-foreground"
-          >
-            <PencilIcon className="size-3.5" />
-          </button>
+          {editable && (
+            <button
+              type="button"
+              aria-label="Edit label"
+              title="Edit label"
+              onClick={() => setEditing(true)}
+              className="rounded p-1 text-muted-foreground hover:bg-background hover:text-foreground"
+            >
+              <PencilIcon className="size-3.5" />
+            </button>
+          )}
           <button
             type="button"
             aria-label="Show on map"
@@ -187,15 +203,17 @@ function ConnectionRow({
           >
             <Link2Icon className="size-3.5" />
           </button>
-          <button
-            type="button"
-            aria-label={`Remove connection to ${other.title}`}
-            title="Remove connection"
-            onClick={() => commands.removeRelationships([rel.id])}
-            className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-          >
-            <Trash2Icon className="size-3.5" />
-          </button>
+          {editable && (
+            <button
+              type="button"
+              aria-label={`Remove connection to ${other.title}`}
+              title="Remove connection"
+              onClick={() => commands.removeRelationships([rel.id])}
+              className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+            >
+              <Trash2Icon className="size-3.5" />
+            </button>
+          )}
         </div>
       </div>
       {editing ? (

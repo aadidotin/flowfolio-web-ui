@@ -20,11 +20,13 @@ function isEditableTarget(target: EventTarget | null) {
 
 /**
  * Canvas keyboard shortcuts. Ignored while typing or when a dialog/menu is
- * open, so they never interfere with text editing.
+ * open, so they never interfere with text editing. In a view-only workspace
+ * (`editable` false) only selecting, moving around, zoom and folding work.
  */
 export function useCanvasShortcuts(
   commands: TopicCommands,
-  onFitView: () => void
+  onFitView: () => void,
+  editable = true
 ) {
   const rf = useReactFlow()
 
@@ -51,19 +53,21 @@ export function useCanvasShortcuts(
         e.preventDefault()
         fn()
       }
+      /** A shortcut that changes the map: does nothing for a viewer. */
+      const edit = (fn: () => void) => (editable ? run(fn) : undefined)
 
       if (mod) {
         if (key.toLowerCase() === "a") return run(commands.selectAll)
         if (key.toLowerCase() === "c" && selected.length)
           return run(() => commands.copy(selected))
         if (key.toLowerCase() === "v" && commands.canPaste())
-          return run(() => commands.paste(active ? { parentId: active } : {}))
+          return edit(() => commands.paste(active ? { parentId: active } : {}))
         if (key.toLowerCase() === "d" && active)
-          return run(() => commands.duplicate(active))
+          return edit(() => commands.duplicate(active))
         if (key === "ArrowUp" && active)
-          return run(() => commands.shiftOrder(active, -1))
+          return edit(() => commands.shiftOrder(active, -1))
         if (key === "ArrowDown" && active)
-          return run(() => commands.shiftOrder(active, 1))
+          return edit(() => commands.shiftOrder(active, 1))
         return
       }
       if (e.altKey) return
@@ -90,28 +94,28 @@ export function useCanvasShortcuts(
         const ids = canvas.selectedEdgeIds
           .map(relationshipIdFromEdge)
           .filter((x): x is string => !!x)
-        return run(() => commands.removeRelationships(ids))
+        return edit(() => commands.removeRelationships(ids))
       }
       if (key === "n" || key === "N")
-        return run(() => commands.createIndependent())
+        return edit(() => commands.createIndependent())
 
       if (!active) return
       switch (key) {
         case "Tab":
-          return run(() =>
+          return edit(() =>
             e.shiftKey
               ? commands.createSibling(active)
               : commands.createChild(active)
           )
         case "Enter":
-          return run(() =>
+          return edit(() =>
             commands.createSibling(active, { before: e.shiftKey })
           )
         case "F2":
-          return run(() => commands.edit(active))
+          return edit(() => commands.edit(active))
         case "e":
         case "E":
-          return run(() => canvas.openDetailsEditor(active))
+          return edit(() => canvas.openDetailsEditor(active))
         case "i":
         case "I": {
           const ui = useUIStore.getState()
@@ -119,16 +123,16 @@ export function useCanvasShortcuts(
         }
         case "c":
         case "C":
-          return run(() => commands.startConnect(active))
+          return edit(() => commands.startConnect(active))
         case "m":
         case "M":
-          return run(() => canvas.setMovingTopic(active))
+          return edit(() => canvas.setMovingTopic(active))
         case " ":
           // Space is reserved for panning; only toggle when a single topic is selected.
           return
         case "Delete":
         case "Backspace":
-          return run(() =>
+          return edit(() =>
             commands.remove(selected.length ? selected : [active])
           )
         case "ArrowLeft":
@@ -145,5 +149,5 @@ export function useCanvasShortcuts(
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [commands, onFitView, rf])
+  }, [commands, onFitView, rf, editable])
 }

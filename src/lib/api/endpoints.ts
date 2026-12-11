@@ -5,6 +5,7 @@
 import type { Attachment } from "@/domain/types"
 import { getAccessToken, refreshAccessToken } from "@/features/auth/session"
 import { waitForServerId } from "@/sync/ids"
+import { CLIENT_ID_HEADER, getTabId } from "@/sync/tab-id"
 import { request } from "./client"
 import { API_BASE_URL } from "./config"
 import { ApiError } from "./errors"
@@ -36,12 +37,13 @@ export async function uploadAttachment(
   }
 }
 
-function send(
+async function send(
   topicId: string,
   file: File,
   token: string,
   opts: Parameters<typeof uploadAttachment>[2] = {}
 ): Promise<AttachmentRead> {
+  const tab = await getTabId()
   const form = new FormData()
   form.append("file", file)
   if (opts.title) form.append("title", opts.title)
@@ -51,6 +53,7 @@ function send(
     const xhr = new XMLHttpRequest()
     xhr.open("POST", `${API_BASE_URL}/v1/topics/${topicId}/attachments/upload`)
     xhr.setRequestHeader("Authorization", `Bearer ${token}`)
+    xhr.setRequestHeader(CLIENT_ID_HEADER, tab)
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) opts.onProgress?.(e.loaded / e.total)
     }

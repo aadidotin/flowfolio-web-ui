@@ -1,4 +1,4 @@
-import { MoreHorizontalIcon, StarIcon } from "lucide-react"
+import { MoreHorizontalIcon, StarIcon, UsersIcon } from "lucide-react"
 import { useMemo } from "react"
 import { Link } from "react-router"
 
@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button"
 import type { Workspace } from "@/domain/types"
 import { timeAgo, useNow } from "@/lib/time"
 import { useKnowledgeStore } from "@/store/knowledge-store"
+import { isShared } from "@/store/permissions"
+import { SharedMark } from "./shared-mark"
 import { WorkspaceActionsMenu } from "./workspace-actions-menu"
 import { WorkspaceIcon } from "./workspace-icon"
 import { WorkspacePreview } from "./workspace-preview"
@@ -23,6 +25,7 @@ export function WorkspaceCard({ workspace }: { workspace: Workspace }) {
   const count = workspace.topicCount
   const toggleStar = useKnowledgeStore((s) => s.toggleStar)
   const now = useNow()
+  const shared = isShared(workspace)
 
   return (
     <div className="group/card relative flex flex-col overflow-hidden rounded-xl border bg-card transition-[border-color,box-shadow] hover:border-foreground/15 hover:shadow-sm">
@@ -55,6 +58,21 @@ export function WorkspaceCard({ workspace }: { workspace: Workspace }) {
           <span aria-hidden>·</span>
           <span>Edited {timeAgo(workspace.updatedAt, now)}</span>
         </div>
+        {shared ? (
+          <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+            <SharedMark className="size-3" />
+            <span className="truncate">
+              Shared by {workspace.owner?.fullName ?? "someone"}
+            </span>
+          </div>
+        ) : (
+          workspace.memberCount > 1 && (
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <UsersIcon className="size-3" aria-hidden />
+              {workspace.memberCount} members
+            </div>
+          )
+        )}
       </div>
       <div className="absolute top-2 right-2 z-10 flex gap-1">
         {!workspace.archived && (

@@ -38,6 +38,7 @@ import { HierarchyEdge, RelationshipEdge } from "./edges"
 import { buildGraph, type CanvasEdge, type TopicFlowNode } from "./graph"
 import { TopicNode } from "./topic-node"
 import { useCanvasShortcuts } from "./use-canvas-shortcuts"
+import { useCanEdit } from "@/features/workspace/use-can-edit"
 import { useAxisLock } from "./use-axis-lock"
 import { relationshipIdFromEdge, useTopicCommands } from "./use-topic-commands"
 
@@ -57,6 +58,7 @@ export function WorkspaceCanvas({ workspaceId }: { workspaceId: ID }) {
 function CanvasInner({ workspaceId }: { workspaceId: ID }) {
   const rf = useReactFlow<TopicFlowNode, CanvasEdge>()
   const commands = useTopicCommands(workspaceId)
+  const editable = useCanEdit(workspaceId)
   const theme = useResolvedTheme()
 
   // ---- Domain data -------------------------------------------------------
@@ -312,7 +314,7 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
     setParams,
   ])
 
-  useCanvasShortcuts(commands, fitView)
+  useCanvasShortcuts(commands, fitView, editable)
 
   // The details panel narrows the canvas: keep the topic it shows in view
   // (otherwise a card clicked near the right edge ends up under the panel).
@@ -336,7 +338,11 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
     theme === "dark" ? "oklch(0.45 0.025 264)" : "oklch(0.82 0.015 264)"
 
   return (
-    <CanvasContextMenu commands={commands} onFitView={fitView}>
+    <CanvasContextMenu
+      commands={commands}
+      onFitView={fitView}
+      editable={editable}
+    >
       <div className="workspace-canvas absolute inset-0">
         <ReactFlow<TopicFlowNode, CanvasEdge>
           nodes={nodes}
@@ -362,10 +368,12 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
             canvas.setEditingRelationship(null)
           }}
           onEdgeClick={(_e, edge) => {
-            const relId = relationshipIdFromEdge(edge.id)
+            const relId = editable ? relationshipIdFromEdge(edge.id) : null
             if (relId) useCanvasStore.getState().setEditingRelationship(relId)
           }}
-          onConnect={(c) => commands.connect(c.source, c.target)}
+          onConnect={(c) => {
+            if (editable) commands.connect(c.source, c.target)
+          }}
           isValidConnection={(c) => c.source !== c.target}
           connectionMode={ConnectionMode.Loose}
           connectionRadius={24}
@@ -390,7 +398,8 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
           selectionKeyCode="Shift"
           multiSelectionKeyCode={["Meta", "Control", "Shift"]}
           deleteKeyCode={null}
-          nodesConnectable
+          nodesDraggable={editable}
+          nodesConnectable={editable}
           elevateEdgesOnSelect={false}
           zoomOnDoubleClick={false}
           nodeDragThreshold={2}
@@ -401,11 +410,13 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
         >
           <Background variant={BackgroundVariant.Dots} gap={20} size={1.3} />
           <ConnectBanner onCancel={commands.cancelConnect} />
-          {topics.length > 0 && <CanvasTips />}
+          {topics.length > 0 && <CanvasTips editable={editable} />}
           <CanvasToolbar
             onFitView={fitView}
-            onAddTopic={() => commands.createIndependent()}
-            onTidy={commands.tidy}
+            onAddTopic={
+              editable ? () => commands.createIndependent() : undefined
+            }
+            onTidy={editable ? commands.tidy : undefined}
           />
           {showMinimap && (
             <MiniMap<TopicFlowNode>
@@ -430,17 +441,25 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
                 <NetworkIcon className="size-5" />
               </div>
               <h2 className="text-sm font-medium">This map is empty</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Add your first topic, then press Tab to add subtopics or Enter
-                for siblings. Right-click anywhere for more options.
-              </p>
-              <Button
-                size="sm"
-                className="mt-4"
-                onClick={() => commands.createIndependent()}
-              >
-                <PlusIcon /> Add topic
-              </Button>
+              {editable ? (
+                <>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Add your first topic, then press Tab to add subtopics or
+                    Enter for siblings. Right-click anywhere for more options.
+                  </p>
+                  <Button
+                    size="sm"
+                    className="mt-4"
+                    onClick={() => commands.createIndependent()}
+                  >
+                    <PlusIcon /> Add topic
+                  </Button>
+                </>
+              ) : (
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Nobody has added a topic yet.
+                </p>
+              )}
             </div>
           </div>
         )}
@@ -505,21 +524,27 @@ function LineSample({ dashed = false }: { dashed?: boolean }) {
 }
 
 /** First-visit guidance; dismissed for good with "Got it". */
-function CanvasTips() {
+function CanvasTips({ editable }: { editable: boolean }) {
   const dismissed = useUIStore((s) => s.canvasTipsDismissed)
   const dismiss = useUIStore((s) => s.dismissCanvasTips)
   const connecting = useCanvasStore((s) => s.connectingFromId !== null)
   if (dismissed || connecting) return null
   // [keys, what they do]: keys render as key caps, words as plain text.
-  const tips: [string[], string][] = [
-    [["Click"], "a card to open its details and notes"],
-    [["Tab"], "add a subtopic"],
-    [["+"], "on a card's side: add a subtopic that way"],
-    [["Enter"], "add a sibling topic"],
-    [["Double-click"], "rename a card"],
-    [["Drag", "•"], "from the dot under a card to connect it"],
-    [["Right-click"], "see every action"],
-  ]
+  const tips: [string[], string][] = editable
+    ? [
+        [["Click"], "a card to open its details and notes"],
+        [["Tab"], "add a subtopic"],
+        [["+"], "on a card's side: add a subtopic that way"],
+        [["Enter"], "add a sibling topic"],
+        [["Double-click"], "rename a card"],
+        [["Drag", "•"], "from the dot under a card to connect it"],
+        [["Right-click"], "see every action"],
+      ]
+    : [
+        [["Click"], "a card to open its details and notes"],
+        [["Drag"], "the map to move around"],
+        [["."], "fold or unfold the selected branch"],
+      ]
   return (
     <Panel position="top-left" className="m-3! max-sm:hidden">
       <div

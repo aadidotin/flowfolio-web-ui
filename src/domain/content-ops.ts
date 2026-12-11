@@ -98,6 +98,9 @@ export function addNote(
     content: input.content ?? EMPTY_DOC,
     createdAt: now,
     updatedAt: now,
+    // Filled in from the server's copy.
+    updatedBy: null,
+    version: 0,
   }
   const next = { ...data, notes: { ...data.notes, [note.id]: note } }
   return { id: note.id, data: touchTopic(next, topicId, now, { notes: 1 }) }

@@ -30,6 +30,11 @@ export const fromApi = {
     updatedAt: time(w.updated_at),
     lastOpenedAt: w.last_opened_at ? time(w.last_opened_at) : null,
     topicCount: w.topic_count,
+    // User ids aren't record ids: they stay as the server sends them.
+    role: w.role ?? null,
+    owner: w.owner ? { id: w.owner.id, fullName: w.owner.full_name } : null,
+    memberCount: w.member_count ?? 1,
+    myColor: w.my_color ?? null,
     preview: w.preview
       ? w.preview.map((p) => ({
           id: toLocal(p.id),
@@ -57,6 +62,7 @@ export const fromApi = {
     attachmentCount: t.attachment_count,
     createdAt: time(t.created_at),
     updatedAt: time(t.updated_at),
+    updatedBy: t.updated_by ?? null,
   }),
 
   relationship: (r: W.RelationshipRead): Relationship => ({
@@ -80,6 +86,8 @@ export const fromApi = {
     content: n.content,
     createdAt: time(n.created_at),
     updatedAt: time(n.updated_at),
+    updatedBy: n.updated_by ?? null,
+    version: n.version ?? 0,
   }),
 
   tag: (t: W.TagRead): Tag => ({

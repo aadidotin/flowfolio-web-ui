@@ -18,6 +18,7 @@ import { MOD_KEY } from "@/components/app/app-sidebar"
 import { IconColorPicker } from "@/components/app/create-workspace-dialog"
 import { InlineEditable } from "@/components/app/inline-editable"
 import { WorkspaceActionsMenu } from "@/components/app/workspace-actions-menu"
+import { WorkspaceIcon } from "@/components/app/workspace-icon"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import {
@@ -31,7 +32,9 @@ import { useHistory } from "@/store/history"
 import { useKnowledgeStore } from "@/store/knowledge-store"
 import { useUIStore, type ViewMode } from "@/store/ui-store"
 import { SaveIndicator } from "./save-indicator"
-import { SharePopover } from "./share-popover"
+import { ShareDialog } from "./share-dialog"
+import { useCanEdit } from "./use-can-edit"
+import { isShared } from "@/store/permissions"
 
 function IconButton({
   label,
@@ -127,6 +130,7 @@ export function WorkspaceHeader({
   const [renaming, setRenaming] = useState(false)
   const canUndo = useHistory((s) => s.canUndo)
   const canRedo = useHistory((s) => s.canRedo)
+  const editable = useCanEdit(workspace.id)
 
   return (
     <header className="flex shrink-0 items-center gap-2 border-b bg-background px-3 py-2 md:px-4">
@@ -134,12 +138,22 @@ export function WorkspaceHeader({
 
       <div className="flex min-w-0 flex-1 items-center gap-2.5">
         <div className="hidden sm:block">
-          <IconColorPicker
-            icon={workspace.icon}
-            color={workspace.color}
-            onIconChange={(icon) => updateWorkspace(workspace.id, { icon })}
-            onColorChange={(color) => updateWorkspace(workspace.id, { color })}
-          />
+          {editable ? (
+            <IconColorPicker
+              icon={workspace.icon}
+              color={workspace.color}
+              onIconChange={(icon) => updateWorkspace(workspace.id, { icon })}
+              onColorChange={(color) =>
+                updateWorkspace(workspace.id, { color })
+              }
+            />
+          ) : (
+            <WorkspaceIcon
+              icon={workspace.icon}
+              color={workspace.color}
+              size="lg"
+            />
+          )}
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
           <nav
@@ -147,10 +161,20 @@ export function WorkspaceHeader({
             className="hidden min-w-0 items-center gap-1 text-xs text-muted-foreground sm:flex"
           >
             <Link
-              to={workspace.archived ? "/archived" : "/workspaces"}
+              to={
+                workspace.archived
+                  ? "/archived"
+                  : isShared(workspace)
+                    ? "/shared"
+                    : "/workspaces"
+              }
               className="shrink-0 rounded hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
             >
-              {workspace.archived ? "Archived" : "My Workspaces"}
+              {workspace.archived
+                ? "Archived"
+                : isShared(workspace)
+                  ? "Shared with me"
+                  : "My Workspaces"}
             </Link>
             <ChevronRightIcon className="size-3 shrink-0" />
             <span aria-current="page" className="truncate">
@@ -158,19 +182,25 @@ export function WorkspaceHeader({
             </span>
           </nav>
           <div className="flex min-w-0 items-center gap-1.5">
-            <InlineEditable
-              ariaLabel="Workspace title"
-              value={workspace.name}
-              placeholder="Untitled workspace"
-              editing={renaming}
-              onEditingChange={setRenaming}
-              onCommit={(name) =>
-                updateWorkspace(workspace.id, {
-                  name: name || "Untitled workspace",
-                })
-              }
-              className="min-w-0 truncate text-sm font-semibold sm:max-w-[40%] sm:shrink-0"
-            />
+            {!editable ? (
+              <h1 className="min-w-0 truncate text-sm font-semibold sm:max-w-[40%] sm:shrink-0">
+                {workspace.name || "Untitled workspace"}
+              </h1>
+            ) : (
+              <InlineEditable
+                ariaLabel="Workspace title"
+                value={workspace.name}
+                placeholder="Untitled workspace"
+                editing={renaming}
+                onEditingChange={setRenaming}
+                onCommit={(name) =>
+                  updateWorkspace(workspace.id, {
+                    name: name || "Untitled workspace",
+                  })
+                }
+                className="min-w-0 truncate text-sm font-semibold sm:max-w-[40%] sm:shrink-0"
+              />
+            )}
             <button
               aria-label={
                 workspace.starred ? "Unstar workspace" : "Star workspace"
@@ -192,16 +222,22 @@ export function WorkspaceHeader({
             >
               ·
             </span>
-            <InlineEditable
-              ariaLabel="Workspace description"
-              value={workspace.description}
-              placeholder="Add a description"
-              maxLength={240}
-              onCommit={(description) =>
-                updateWorkspace(workspace.id, { description })
-              }
-              className="hidden min-w-0 flex-1 text-sm text-muted-foreground md:block"
-            />
+            {!editable ? (
+              <p className="hidden min-w-0 flex-1 truncate text-sm text-muted-foreground md:block">
+                {workspace.description}
+              </p>
+            ) : (
+              <InlineEditable
+                ariaLabel="Workspace description"
+                value={workspace.description}
+                placeholder="Add a description"
+                maxLength={240}
+                onCommit={(description) =>
+                  updateWorkspace(workspace.id, { description })
+                }
+                className="hidden min-w-0 flex-1 text-sm text-muted-foreground md:block"
+              />
+            )}
           </div>
         </div>
       </div>
@@ -209,28 +245,32 @@ export function WorkspaceHeader({
       <div className="flex shrink-0 items-center gap-1">
         <SaveIndicator updatedAt={workspace.updatedAt} />
 
-        <div className="hidden items-center sm:flex">
-          <IconButton
-            label="Undo"
-            shortcut={`${MOD_KEY}Z`}
-            disabled={!canUndo}
-            onClick={runUndo}
-          >
-            <Undo2Icon />
-          </IconButton>
-          <IconButton
-            label="Redo"
-            shortcut={`${MOD_KEY}⇧Z`}
-            disabled={!canRedo}
-            onClick={runRedo}
-          >
-            <Redo2Icon />
-          </IconButton>
-        </div>
-        <Separator
-          orientation="vertical"
-          className="mx-1 hidden h-5! sm:block"
-        />
+        {editable && (
+          <div className="hidden items-center sm:flex">
+            <IconButton
+              label="Undo"
+              shortcut={`${MOD_KEY}Z`}
+              disabled={!canUndo}
+              onClick={runUndo}
+            >
+              <Undo2Icon />
+            </IconButton>
+            <IconButton
+              label="Redo"
+              shortcut={`${MOD_KEY}⇧Z`}
+              disabled={!canRedo}
+              onClick={runRedo}
+            >
+              <Redo2Icon />
+            </IconButton>
+          </div>
+        )}
+        {editable && (
+          <Separator
+            orientation="vertical"
+            className="mx-1 hidden h-5! sm:block"
+          />
+        )}
         <IconButton
           label="Search"
           shortcut={`${MOD_KEY}K`}
@@ -242,7 +282,7 @@ export function WorkspaceHeader({
         <WorkspaceActionsMenu
           workspace={workspace}
           showOpen={false}
-          onRename={() => setRenaming(true)}
+          onRename={editable ? () => setRenaming(true) : undefined}
           onDeleted={() => navigate("/")}
         >
           <Button
@@ -256,7 +296,12 @@ export function WorkspaceHeader({
           </Button>
         </WorkspaceActionsMenu>
         <DetailsToggle />
-        <SharePopover workspace={workspace} />
+        {!editable && (
+          <span className="hidden rounded-md border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground sm:inline">
+            View only
+          </span>
+        )}
+        <ShareDialog workspace={workspace} />
       </div>
     </header>
   )

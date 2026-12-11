@@ -34,6 +34,9 @@ import {
 } from "@/sync/queue"
 import { applyFields, diffFields } from "./field-changes"
 import { record } from "./history"
+import { canEdit, touchedWorkspaces, viewerMayCommit } from "./permissions"
+
+const VIEW_ONLY = "You can only view this workspace"
 
 export type WorkspacePatch = Partial<
   Pick<Workspace, "name" | "description" | "icon" | "color">
@@ -114,6 +117,14 @@ interface KnowledgeActions {
   // ---- Data from the server (never sent back) ----
   setWorkspaces: (list: Workspace[]) => void
   upsertWorkspace: (workspace: Workspace) => void
+  /** The note's version on the server (sent back as base_version). */
+  setNoteVersion: (id: ID, version: number) => void
+  /** Puts the server's copy of a note in place, sending nothing. */
+  replaceNoteSilently: (note: Note) => void
+  /** The server accepted my change to this topic or note. */
+  markEditedBy: (id: ID, userId: string) => void
+  /** Drops a workspace from this browser only (after leaving or losing access). */
+  forgetWorkspace: (id: ID) => void
   /** Replaces a workspace's topics, relationships and tags; drops other workspaces' content. */
   replaceWorkspaceContent: (
     workspaceId: ID,
@@ -160,9 +171,25 @@ export const useKnowledgeStore = create<KnowledgeState>()((set, get) => {
    * records an undo step that restores the changed fields; `moved` topics
    * also get their place in the hierarchy sent (it isn't a plain field).
    */
+  /** Whether this workspace may be changed; tells the user when it can't. */
+  function editable(workspaceId: ID | null | undefined) {
+    if (!workspaceId) return true
+    if (canEdit(get().workspaces[workspaceId]?.role ?? null)) return true
+    toast(VIEW_ONLY)
+    return false
+  }
+
   function commit(next: KnowledgeData, undo?: { label: string; moved?: ID[] }) {
     const prev = data()
     if (next === prev) return
+    // A viewer only stars, archives, opens and folds; anything else is refused.
+    for (const ws of touchedWorkspaces(prev, next)) {
+      const role = (prev.workspaces[ws] ?? next.workspaces[ws])?.role ?? null
+      if (!canEdit(role) && !viewerMayCommit(prev, next, ws)) {
+        toast(VIEW_ONLY)
+        return
+      }
+    }
     set(next)
     syncChanges(prev, next)
     for (const id of undo?.moved ?? []) sendMove(id)
@@ -208,6 +235,7 @@ export const useKnowledgeStore = create<KnowledgeState>()((set, get) => {
     label: string,
     count: number
   ): Removal {
+    if (!editable(workspaceId)) return { count: 0, restore: () => false }
     let opIds: string[] = []
     const remove = (state: KnowledgeData) => {
       commit(state)
@@ -405,6 +433,7 @@ export const useKnowledgeStore = create<KnowledgeState>()((set, get) => {
     },
 
     addTopic: (input) => {
+      if (!editable(input.workspaceId)) return ""
       const result = ops.addTopic(data(), input)
       // The create goes first; the parent's expand (a PATCH) follows.
       const created = result.data.topics[result.id]
@@ -433,6 +462,8 @@ export const useKnowledgeStore = create<KnowledgeState>()((set, get) => {
         ops.ancestorIds(d, id).every((a) => !chosen.has(a))
       )
       if (!roots.length) return { count: 0, restore: () => false }
+      if (!editable(d.topics[roots[0]].workspaceId))
+        return { count: 0, restore: () => false }
       const result = ops.deleteTopics(d, roots)
       return removeLater(
         result.data,
@@ -447,7 +478,7 @@ export const useKnowledgeStore = create<KnowledgeState>()((set, get) => {
     duplicateTopic: (id) => {
       const d = data()
       const t = d.topics[id]
-      if (!t) return null
+      if (!t || !editable(t.workspaceId)) return null
       const result = ops.duplicateTopic(d, id)
       const clip = { rootIds: [id], records: emptyData(), tags: {} }
       return (
@@ -465,6 +496,7 @@ export const useKnowledgeStore = create<KnowledgeState>()((set, get) => {
     },
 
     pasteTopics: (clip, opts) => {
+      if (!editable(opts.workspaceId)) return []
       const count = Object.keys(clip.records.topics).length
       if (count > 5000) {
         toast.error("Can't paste more than 5,000 topics at once")
@@ -504,6 +536,8 @@ export const useKnowledgeStore = create<KnowledgeState>()((set, get) => {
     addRelationship: (input) => {
       const result = rel.addRelationship(data(), input)
       if (!result.ok) return result
+      if (!editable(result.data.relationships[result.id].workspaceId))
+        return { ok: false, reason: "missing" }
       const r = result.data.relationships[result.id]
       enqueue({
         method: "POST",
@@ -546,6 +580,7 @@ export const useKnowledgeStore = create<KnowledgeState>()((set, get) => {
     // ---- Notes ------------------------------------------------------------
 
     addNote: (topicId, input) => {
+      if (!editable(get().topics[topicId]?.workspaceId)) return ""
       const result = content.addNote(data(), topicId, input)
       const note = result.data.notes[result.id]
       const workspaceId = get().topics[topicId]?.workspaceId ?? null
@@ -588,6 +623,7 @@ export const useKnowledgeStore = create<KnowledgeState>()((set, get) => {
     // ---- Attachments ------------------------------------------------------
 
     addAttachment: (topicId, input) => {
+      if (!editable(get().topics[topicId]?.workspaceId)) return ""
       const result = content.addAttachment(data(), topicId, input)
       const a = result.data.attachments[result.id]
       enqueue({
@@ -628,7 +664,7 @@ export const useKnowledgeStore = create<KnowledgeState>()((set, get) => {
     addTagToTopic: (topicId, name) => {
       const d = data()
       const topic = d.topics[topicId]
-      if (!topic || !name.trim()) return
+      if (!topic || !name.trim() || !editable(topic.workspaceId)) return
       const tag = content.ensureTag(d, topic.workspaceId, name)
       if (tag.created)
         enqueue({
@@ -665,6 +701,31 @@ export const useKnowledgeStore = create<KnowledgeState>()((set, get) => {
       set((s) => ({
         workspaces: { ...s.workspaces, [w.id]: keepLocalOpen(s, w) },
       })),
+
+    forgetWorkspace: (id) => set((s) => removeWorkspace(pickData(s), id)),
+
+    setNoteVersion: (id, version) =>
+      set((s) => {
+        const n = s.notes[id]
+        if (!n || n.version === version) return s
+        return { notes: { ...s.notes, [id]: { ...n, version } } }
+      }),
+
+    replaceNoteSilently: (note) =>
+      set((s) =>
+        s.notes[note.id] ? { notes: { ...s.notes, [note.id]: note } } : s
+      ),
+
+    markEditedBy: (id, userId) =>
+      set((s) => {
+        const t = s.topics[id]
+        if (t && t.updatedBy !== userId)
+          return { topics: { ...s.topics, [id]: { ...t, updatedBy: userId } } }
+        const n = s.notes[id]
+        if (n && n.updatedBy !== userId)
+          return { notes: { ...s.notes, [id]: { ...n, updatedBy: userId } } }
+        return s
+      }),
 
     replaceWorkspaceContent: (workspaceId, incoming) =>
       set((s) => {

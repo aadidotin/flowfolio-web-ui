@@ -11,6 +11,7 @@ import {
   SearchIcon,
   SettingsIcon,
   StarIcon,
+  UsersIcon,
   WaypointsIcon,
   type LucideIcon,
 } from "lucide-react"
@@ -44,10 +45,13 @@ import { useUIStore } from "@/store/ui-store"
 import { ThemeToggle } from "./theme-toggle"
 import { WorkspaceActionsMenu } from "./workspace-actions-menu"
 import { WorkspaceIcon } from "./workspace-icon"
+import { SharedMark } from "./shared-mark"
+import { isShared } from "@/store/permissions"
 
 const NAV: { to: string; label: string; icon: LucideIcon; end?: boolean }[] = [
   { to: "/", label: "Dashboard", icon: LayoutDashboardIcon, end: true },
   { to: "/workspaces", label: "My Workspaces", icon: LayoutGridIcon },
+  { to: "/shared", label: "Shared with me", icon: UsersIcon },
   { to: "/starred", label: "Starred", icon: StarIcon },
   { to: "/templates", label: "Templates", icon: LayoutTemplateIcon },
   { to: "/archived", label: "Archived", icon: ArchiveIcon },
@@ -326,6 +330,7 @@ function WorkspaceSection({
               >
                 <WorkspaceIcon icon={w.icon} color={w.color} size="xs" />
                 <span className="truncate">{w.name}</span>
+                {isShared(w) && <SharedMark className="size-3" />}
               </SidebarLink>
               <WorkspaceActionsMenu workspace={w} align="start">
                 <Button

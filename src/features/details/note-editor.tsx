@@ -55,11 +55,14 @@ export function NoteEditor({
   onChange,
   placeholder = "Write something…",
   autoFocus = false,
+  editable = true,
 }: {
   content: JSONContent
   onChange: (doc: JSONContent) => void
   placeholder?: string
   autoFocus?: boolean
+  /** False: read only (a view-only workspace), with no toolbar. */
+  editable?: boolean
 }) {
   const timer = useRef<number | undefined>(undefined)
   const pending = useRef<JSONContent | null>(null)
@@ -101,7 +104,8 @@ export function NoteEditor({
       Placeholder.configure({ placeholder }),
     ],
     content,
-    autofocus: autoFocus ? "end" : false,
+    editable,
+    autofocus: autoFocus && editable ? "end" : false,
     editorProps: {
       attributes: { class: "note-content", "aria-label": "Note content" },
     },
@@ -117,6 +121,11 @@ export function NoteEditor({
     onBlur: () => flushRef.current(),
   })
 
+  // The role can change while the note is open.
+  useEffect(() => {
+    if (editor && editor.isEditable !== editable) editor.setEditable(editable)
+  }, [editor, editable])
+
   // Flush unsaved changes when the editor goes away.
   useEffect(() => () => flushRef.current(), [])
 
@@ -131,7 +140,7 @@ export function NoteEditor({
   if (!editor) return null
   return (
     <div className="group/editor flex flex-col">
-      <Toolbar editor={editor} />
+      {editable && <Toolbar editor={editor} />}
       <EditorContent editor={editor} />
     </div>
   )

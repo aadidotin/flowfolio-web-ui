@@ -29,9 +29,17 @@ export function LoginPage() {
   const cooldown = useCooldown()
 
   const next = params.get("next")
-  const registerHref = next
-    ? `/register?next=${encodeURIComponent(next)}`
-    : "/register"
+  // From an invite: the email is the invited one and can't be changed.
+  const fromInvite =
+    params.get("invite") === "1" && Boolean(params.get("email"))
+  const registerHref = (() => {
+    const q = new URLSearchParams()
+    if (fromInvite) q.set("invite", "1")
+    if (fromInvite) q.set("email", email)
+    if (next) q.set("next", next)
+    const s = q.toString()
+    return s ? `/register?${s}` : "/register"
+  })()
 
   function validate(): Errors {
     const found: Errors = {}
@@ -116,10 +124,15 @@ export function LoginPage() {
           </FormAlert>
         )}
 
-        <Field label="Email" error={errors.email}>
+        <Field
+          label="Email"
+          error={errors.email}
+          hint={fromInvite ? "The invite was sent to this address." : undefined}
+        >
           {(a11y) => (
             <Input
               {...a11y}
+              readOnly={fromInvite}
               type="email"
               name="email"
               autoComplete="email"

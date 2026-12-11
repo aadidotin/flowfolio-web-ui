@@ -36,6 +36,12 @@ export class ApiError extends Error {
   get isNetworkError() {
     return this.status === 0
   }
+
+  /** The machine-readable reason some errors carry in `data.code`. */
+  get code(): string | null {
+    const data = this.data as { code?: unknown } | null
+    return typeof data?.code === "string" ? data.code : null
+  }
 }
 
 /** True for requests cancelled on purpose (component unmounted, user signed out). */

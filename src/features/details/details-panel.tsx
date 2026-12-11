@@ -40,6 +40,7 @@ import { NotesTab } from "./notes-tab"
 import { OverviewTab } from "./overview-tab"
 import { ResourcesTab } from "./resources-tab"
 import { useTopicCounts } from "./use-topic-content"
+import { useCanEdit } from "@/features/workspace/use-can-edit"
 
 /**
  * Right-hand panel with everything about the active topic. Follows the
@@ -283,6 +284,7 @@ function TitleField({
   commands: TopicCommands
 }) {
   const [value, setValue] = useState(topic.title)
+  const editable = useCanEdit(topic.workspaceId)
   const ref = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
     const el = ref.current
@@ -314,6 +316,7 @@ function TitleField({
           e.currentTarget.blur()
         }
       }}
+      readOnly={!editable}
       placeholder="Untitled topic"
       aria-label="Topic title"
       maxLength={120}
@@ -330,9 +333,10 @@ function IconPicker({
   commands: TopicCommands
 }) {
   const [open, setOpen] = useState(false)
+  const editable = useCanEdit(topic.workspaceId)
   const accent = topic.color ? colorValue(topic.color) : undefined
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={(o) => setOpen(o && editable)}>
       <PopoverTrigger asChild>
         <button
           type="button"

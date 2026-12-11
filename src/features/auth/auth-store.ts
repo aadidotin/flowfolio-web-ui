@@ -1,5 +1,6 @@
 import { create } from "zustand"
 
+import { onEmailUnverified } from "@/lib/api/client"
 import { ApiError } from "@/lib/api/errors"
 import type { TokenResponse } from "@/lib/api/types"
 import { authApi } from "./auth-api"
@@ -35,6 +36,13 @@ export const useAuthStore = create<AuthState>()((set) => ({
   setUser: (user) =>
     set({ status: "authenticated", user, signedOutReason: null }),
 }))
+
+// The server says this account must confirm its email first: the guard then
+// shows the code screen.
+onEmailUnverified(() => {
+  const { user, setUser } = useAuthStore.getState()
+  if (user?.emailVerified) setUser({ ...user, emailVerified: false })
+})
 
 /** Last signed-in user, kept for the render between sign-out and redirect. */
 let lastUser: CurrentUser | null = null

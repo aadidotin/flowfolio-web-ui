@@ -13,6 +13,7 @@ import { request } from "@/lib/api/client"
 import { ApiError, isAbort } from "@/lib/api/errors"
 import { TMP, idSnapshot, mapId, restoreIds, toServer } from "./ids"
 import { setSyncStatus } from "./status"
+import { getTabId } from "./tab-id"
 
 export interface Op {
   id: string
@@ -40,6 +41,8 @@ export interface Op {
   attempts: number
   /** For messages: "Rename topic". */
   label: string
+  /** What the op is about, for the hooks (a note's save carries its id). */
+  meta?: { noteId?: string }
 }
 
 export type OpInput = Omit<Op, "id" | "attempts" | "firstAt" | "notBefore"> & {
@@ -66,7 +69,8 @@ let failures = 0
 // ---- Hooks (registered by the store and loaders, to avoid import cycles) --
 
 type ResultListener = (op: Op, result: unknown) => void
-type RejectListener = (op: Op, error: ApiError) => void
+/** Returns true when it has told the person itself (no generic message). */
+type RejectListener = (op: Op, error: ApiError) => boolean | void
 type SentListener = (workspaceIds: Set<string>) => void
 const resultListeners = new Set<ResultListener>()
 const rejectListeners = new Set<RejectListener>()
@@ -77,6 +81,15 @@ const idleListeners = new Set<() => void>()
 export const onOpResult = (fn: ResultListener) => resultListeners.add(fn)
 /** Called when the server rejects an op for good (4xx). */
 export const onOpRejected = (fn: RejectListener) => rejectListeners.add(fn)
+
+let beforeSend: ((op: Op) => Op) | null = null
+/**
+ * Adjusts each op just before it's sent (not when queued): a note's
+ * `base_version` must be the version after the previous save returned.
+ */
+export function setBeforeSend(fn: (op: Op) => Op) {
+  beforeSend = fn
+}
 /** Called after a run of sends, with the workspaces that changed. */
 export const onOpsSent = (fn: SentListener) => sentListeners.add(fn)
 
@@ -145,6 +158,23 @@ export function cancel(opId: string): boolean {
   ops = ops.filter((o) => o !== op)
   changed()
   return true
+}
+
+/**
+ * Forgets every unsent change to a workspace (access to it is gone). The op
+ * being sent, if any, finishes on its own.
+ */
+export function dropWorkspaceOps(workspaceId: string) {
+  const before = ops.length
+  ops = ops.filter((o) => o === inFlight || o.workspaceId !== workspaceId)
+  if (ops.length !== before) changed()
+}
+
+/** Forgets a note's unsent saves (its conflict was settled with theirs). */
+export function dropNoteOps(noteId: string) {
+  const before = ops.length
+  ops = ops.filter((o) => o === inFlight || o.meta?.noteId !== noteId)
+  if (ops.length !== before) changed()
 }
 
 /** True while the op is still waiting (not sent, not being sent). */
@@ -253,7 +283,7 @@ async function pump() {
         null
       for (const op of ops) {
         if (op.notBefore > now) continue
-        const resolved = resolve(op)
+        const resolved = resolve(beforeSend ? beforeSend(op) : op)
         if (resolved) {
           next = { op, resolved }
           break
@@ -308,9 +338,10 @@ function handleFailure(op: Op, error: unknown): boolean {
       : new ApiError({ status: 0, message: String(error) })
   const { status: code } = apiError
 
-  // The session ended (refresh failed): keep the op for the next sign-in.
-  // A retry isn't a new attempt: the op may still be merged into.
-  if (code === 401) {
+  // The session ended (refresh failed), or the account must confirm its
+  // email first: keep the op for when that's done. A retry isn't a new
+  // attempt: the op may still be merged into.
+  if (code === 401 || apiError.code === "email_unverified") {
     op.attempts--
     retryAt = Date.now() + 5_000
     return false
@@ -341,8 +372,9 @@ function handleFailure(op: Op, error: unknown): boolean {
         )
     )
   }
-  for (const fn of rejectListeners) fn(op, apiError)
-  if (code !== 404)
+  let told = false
+  for (const fn of rejectListeners) if (fn(op, apiError)) told = true
+  if (code !== 404 && !told)
     toast.error(`Couldn't save: ${op.label}`, {
       description: apiError.message,
     })
@@ -382,7 +414,6 @@ function changed() {
 // ---- Persistence (per user and tab) ---------------------------------------
 
 const PREFIX = "lattice:sync-queue:"
-const TAB_KEY = "lattice:tab-id"
 
 function save() {
   if (!storageKey) return
@@ -397,43 +428,24 @@ function save() {
   }
 }
 
-/**
- * A stable ID for this tab (kept across reloads by sessionStorage), held
- * with a Web Lock for the tab's lifetime so other tabs can tell it's open.
- * A duplicated tab copies sessionStorage, so the lock decides who keeps it.
- */
-async function claimTabId(): Promise<string> {
-  let id = sessionStorage.getItem(TAB_KEY) ?? nanoid(10)
-  for (;;) {
-    const got = await new Promise<boolean>((done) => {
-      void navigator.locks.request(
-        `lattice:tab:${id}`,
-        { ifAvailable: true },
-        (lock) => {
-          done(Boolean(lock))
-          // Hold the lock until the tab closes.
-          return lock ? new Promise<void>(() => {}) : undefined
-        }
-      )
-    })
-    if (got) break
-    id = nanoid(10)
-  }
-  sessionStorage.setItem(TAB_KEY, id)
-  return id
-}
-
-let tabId: Promise<string> | null = null
-
 /** Starts the queue for the signed-in user; adopts closed tabs' changes. */
 export async function startQueue(userId: string) {
-  tabId ??= claimTabId()
-  const tab = await tabId
+  const tab = await getTabId()
   const userPrefix = `${PREFIX}${userId}:`
+  // Already running for this tab (started again after confirming the
+  // email): what's saved is what's in memory. Just send it now.
+  if (storageKey === userPrefix + tab) {
+    retryAt = 0
+    failures = 0
+    schedule()
+    return
+  }
   storageKey = userPrefix + tab
 
   const held = new Set(
-    ((await navigator.locks.query()).held ?? []).map((l) => l.name)
+    "locks" in navigator
+      ? ((await navigator.locks.query()).held ?? []).map((l) => l.name)
+      : []
   )
   const adopted: Op[] = []
   for (let i = localStorage.length - 1; i >= 0; i--) {

@@ -16,6 +16,8 @@ export interface UserRead {
   id: string
   email: string
   full_name: string
+  /** False until the account confirms its email (absent before that ships). */
+  email_verified?: boolean
   created_at: string
   updated_at: string
 }
@@ -27,6 +29,49 @@ export interface ErrorBody {
 }
 
 // ---- Content (Part 2) ------------------------------------------------------
+
+export type Role = "owner" | "editor" | "viewer"
+
+// ---- Members and invites (collaboration) -----------------------------------
+
+export interface MemberRead {
+  user_id: string
+  full_name: string
+  email: string
+  role: Role
+  color: 0 | 1 | 2
+  joined_at: string
+}
+
+export interface InviteRead {
+  id: string
+  email: string
+  role: Exclude<Role, "owner">
+  invited_by: string
+  created_at: string
+  expires_at: string
+  email_status: "queued" | "sent" | "failed"
+}
+
+export interface MembersResponse {
+  members: MemberRead[]
+  /** Pending invites; only filled for the owner. */
+  invites: InviteRead[]
+  limit: number
+}
+
+export interface InviteCreated {
+  invite: InviteRead
+  invite_url: string
+}
+
+export interface InvitePreview {
+  status: "pending" | "expired" | "revoked" | "accepted" | "full"
+  email: string
+  role: Exclude<Role, "owner">
+  workspace: { id: string; name: string; icon: string; color: ColorToken }
+  invited_by: { full_name: string }
+}
 
 export type ColorToken =
   "slate" | "blue" | "violet" | "emerald" | "amber" | "rose" | "cyan"
@@ -43,6 +88,12 @@ export interface WorkspaceRead {
   created_at: string
   updated_at: string
   topic_count: number
+  /** The caller's role (sharing). Absent before the backend ships it. */
+  role?: Role
+  owner?: { id: string; full_name: string }
+  member_count?: number
+  /** The caller's colour slot in this workspace. */
+  my_color?: 0 | 1 | 2
 }
 export interface WorkspaceCreated extends WorkspaceRead {
   root_topic_id: string
@@ -88,6 +139,8 @@ export interface TopicRead {
   attachment_count: number
   created_at: string
   updated_at: string
+  /** Who last edited it (user id); null if unknown. */
+  updated_by?: string | null
 }
 
 export interface RelationshipRead {
@@ -121,6 +174,9 @@ export interface NoteRead {
   content_text: string
   created_at: string
   updated_at: string
+  updated_by?: string | null
+  /** Increases with every save; sent back as base_version. */
+  version?: number
 }
 
 export interface TagRead {

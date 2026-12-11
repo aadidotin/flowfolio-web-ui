@@ -22,6 +22,9 @@ export type Timestamp = number
 export type ColorToken =
   "slate" | "blue" | "violet" | "emerald" | "amber" | "rose" | "cyan"
 
+/** A member's role in a workspace. */
+export type Role = "owner" | "editor" | "viewer"
+
 export interface Workspace {
   id: ID
   name: string
@@ -37,6 +40,13 @@ export interface Workspace {
   topicCount: number
   /** Up to 300 topic positions for the card's mini map. */
   preview: PreviewPoint[] | null
+  /** My role here; null while unknown (treated as view-only). */
+  role: Role | null
+  /** The owner (a user id, not a record id). */
+  owner: { id: string; fullName: string } | null
+  memberCount: number
+  /** My colour slot in this workspace (0-2). */
+  myColor: 0 | 1 | 2 | null
 }
 
 export interface PreviewPoint {
@@ -80,6 +90,8 @@ export interface Topic {
   attachmentCount: number
   createdAt: Timestamp
   updatedAt: Timestamp
+  /** User id of the last editor; null if unknown. */
+  updatedBy: string | null
 }
 
 export type RelationshipType =
@@ -118,6 +130,10 @@ export interface Note {
   content: JSONContent
   createdAt: Timestamp
   updatedAt: Timestamp
+  /** User id of the last editor; null if unknown. */
+  updatedBy: string | null
+  /** The server's version of this note; 0 while unknown. */
+  version: number
 }
 
 export interface Tag {
