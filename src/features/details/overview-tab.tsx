@@ -19,6 +19,7 @@ import { tagsOf } from "@/domain/content-ops"
 import type { Tag, Topic } from "@/domain/types"
 import { ColorSwatches } from "@/features/canvas/topic-node-parts"
 import { useCanEdit } from "@/features/workspace/use-can-edit"
+import { useFieldDraft } from "./use-field-draft"
 import type { TopicCommands } from "@/features/canvas/use-topic-commands"
 import { formatDate, timeAgo, useNow } from "@/lib/time"
 import { useKnowledgeStore } from "@/store/knowledge-store"
@@ -57,7 +58,7 @@ export function OverviewTab({
   const editable = useCanEdit(topic.workspaceId)
   return (
     <div className="flex flex-col gap-6">
-      <DescriptionField key={topic.description} topic={topic} />
+      <DescriptionField key={topic.id} topic={topic} />
       <TagsField topic={topic} />
       {editable && (
         <Section title="Color">
@@ -76,7 +77,9 @@ export function OverviewTab({
 }
 
 function DescriptionField({ topic }: { topic: Topic }) {
-  const [value, setValue] = useState(topic.description)
+  // Others' changes show unless I'm typing here.
+  const draft = useFieldDraft(topic.description)
+  const { value, setValue } = draft
   const update = useKnowledgeStore((s) => s.updateTopics)
   const editable = useCanEdit(topic.workspaceId)
   if (!editable)
@@ -89,14 +92,19 @@ function DescriptionField({ topic }: { topic: Topic }) {
     )
   const commit = () => {
     const next = value.trim()
-    if (next !== topic.description) update([topic.id], { description: next })
+    if (draft.changed && next !== topic.description)
+      update([topic.id], { description: next })
   }
   return (
     <Section title="Description">
       <textarea
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        onBlur={commit}
+        onFocus={draft.start}
+        onBlur={() => {
+          commit()
+          draft.end()
+        }}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey))
             e.currentTarget.blur()

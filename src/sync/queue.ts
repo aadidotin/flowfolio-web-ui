@@ -13,6 +13,7 @@ import { request } from "@/lib/api/client"
 import { ApiError, isAbort } from "@/lib/api/errors"
 import { TMP, idSnapshot, mapId, restoreIds, toServer } from "./ids"
 import { setSyncStatus } from "./status"
+import { SERVER_TO_LOCAL } from "./field-names"
 import { getTabId } from "./tab-id"
 
 export interface Op {
@@ -81,6 +82,19 @@ const idleListeners = new Set<() => void>()
 export const onOpResult = (fn: ResultListener) => resultListeners.add(fn)
 /** Called when the server rejects an op for good (4xx). */
 export const onOpRejected = (fn: RejectListener) => rejectListeners.add(fn)
+
+const settledListeners = new Set<() => void>()
+/** Called each time a send finishes (success or not): nothing is in flight. */
+export function onSendSettled(fn: () => void) {
+  settledListeners.add(fn)
+  return () => void settledListeners.delete(fn)
+}
+const settled = () => {
+  for (const fn of settledListeners) fn()
+}
+
+/** Whether one of my changes is being sent right now. */
+export const isSending = () => inFlight !== null
 
 let beforeSend: ((op: Op) => Op) | null = null
 /**
@@ -170,6 +184,36 @@ export function dropWorkspaceOps(workspaceId: string) {
   if (ops.length !== before) changed()
 }
 
+/**
+ * The store fields of a record that my unsent (or sending) changes will set:
+ * a live update from someone else mustn't change those on screen meanwhile.
+ * "*" when the record is about to be deleted.
+ */
+export function pendingFields(recordId: string): Set<string> {
+  const fields = new Set<string>()
+  for (const o of ops) {
+    const rest = /^\/v1\/[a-z]+\/([^/]+)(\/.*)?$/.exec(o.path)
+    if (rest?.[1] === recordId) {
+      const sub = rest[2] ?? ""
+      if (!sub && o.method === "DELETE") fields.add("*")
+      else if (!sub && o.method === "PATCH")
+        for (const key of Object.keys((o.body ?? {}) as object))
+          fields.add(SERVER_TO_LOCAL[key] ?? key)
+      else if (sub === "/move") {
+        fields.add("parentId")
+        fields.add("order")
+      } else if (sub.startsWith("/tags/")) fields.add("tagIds")
+    }
+    if (o.path.endsWith("/canvas/positions")) {
+      const positions = (o.body as { positions?: { topic_id: string }[] })
+        ?.positions
+      if (positions?.some((p) => p.topic_id === recordId))
+        fields.add("position")
+    }
+  }
+  return fields
+}
+
 /** Forgets a note's unsent saves (its conflict was settled with theirs). */
 export function dropNoteOps(noteId: string) {
   const before = ops.length
@@ -226,6 +270,22 @@ export function waitUntilIdle(workspaceId?: string): Promise<void> {
   return new Promise((resolve) => {
     const check = () => {
       if (hasPending(workspaceId)) return
+      idleListeners.delete(check)
+      resolve()
+    }
+    idleListeners.add(check)
+  })
+}
+
+const hasNoteOps = (noteId: string) =>
+  ops.some((o) => o.meta?.noteId === noteId)
+
+/** Resolves when none of this note's saves is waiting or being sent. */
+export function waitUntilNoteIdle(noteId: string): Promise<void> {
+  if (!hasNoteOps(noteId)) return Promise.resolve()
+  return new Promise((resolve) => {
+    const check = () => {
+      if (hasNoteOps(noteId)) return
       idleListeners.delete(check)
       resolve()
     }
@@ -314,10 +374,12 @@ async function pump() {
       ops = ops.filter((o) => o !== op)
       save()
       notifyIdle()
+      settled()
     }
   } finally {
     running = false
     inFlight = null
+    settled()
     status()
     schedule()
     if (sent.size) for (const fn of sentListeners) fn(sent)

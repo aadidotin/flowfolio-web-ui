@@ -94,6 +94,8 @@ export interface WorkspaceRead {
   member_count?: number
   /** The caller's colour slot in this workspace. */
   my_color?: 0 | 1 | 2
+  /** Newest live event of this workspace when read: where live updates resume. */
+  last_event_id?: number | null
 }
 export interface WorkspaceCreated extends WorkspaceRead {
   root_topic_id: string

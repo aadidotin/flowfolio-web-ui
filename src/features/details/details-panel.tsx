@@ -40,6 +40,7 @@ import { NotesTab } from "./notes-tab"
 import { OverviewTab } from "./overview-tab"
 import { ResourcesTab } from "./resources-tab"
 import { useTopicCounts } from "./use-topic-content"
+import { useFieldDraft } from "./use-field-draft"
 import { useCanEdit } from "@/features/workspace/use-can-edit"
 
 /**
@@ -159,8 +160,7 @@ function PanelBody({
         </div>
         <div className="flex items-start gap-2">
           <IconPicker topic={topic} commands={commands} />
-          {/* Keyed by title: picks up renames made elsewhere (canvas, undo). */}
-          <TitleField key={topic.title} topic={topic} commands={commands} />
+          <TitleField key={topic.id} topic={topic} commands={commands} />
         </div>
       </header>
 
@@ -283,7 +283,9 @@ function TitleField({
   topic: Topic
   commands: TopicCommands
 }) {
-  const [value, setValue] = useState(topic.title)
+  // Renames made elsewhere (canvas, undo, others) show unless I'm typing.
+  const draft = useFieldDraft(topic.title)
+  const { value, setValue } = draft
   const editable = useCanEdit(topic.workspaceId)
   const ref = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
@@ -295,8 +297,9 @@ function TitleField({
 
   const commit = () => {
     const next = value.trim()
-    if (next && next !== topic.title) commands.rename(topic.id, next)
-    else setValue(topic.title)
+    if (!next) setValue(topic.title)
+    else if (draft.changed && next !== topic.title)
+      commands.rename(topic.id, next)
   }
   return (
     <textarea
@@ -304,7 +307,11 @@ function TitleField({
       rows={1}
       value={value}
       onChange={(e) => setValue(e.target.value.replace(/\n/g, ""))}
-      onBlur={commit}
+      onFocus={draft.start}
+      onBlur={() => {
+        commit()
+        draft.end()
+      }}
       onKeyDown={(e) => {
         if (e.key === "Enter") {
           e.preventDefault()

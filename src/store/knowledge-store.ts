@@ -32,7 +32,8 @@ import {
   isPending,
   waitUntilIdle,
 } from "@/sync/queue"
-import { applyFields, diffFields } from "./field-changes"
+import { applyFieldsIfUnchanged, diffFields } from "./field-changes"
+import { personName } from "@/features/members/person-name"
 import { record } from "./history"
 import { canEdit, touchedWorkspaces, viewerMayCommit } from "./permissions"
 
@@ -141,9 +142,40 @@ interface KnowledgeActions {
   refreshRecords: (data: { notes: Note[]; attachments: Attachment[] }) => void
   /** A finished upload. */
   insertAttachment: (attachment: Attachment) => void
+  /**
+   * Someone else's saved change (live): changes the store without sending
+   * anything or recording undo. Removing topics removes their subtree's
+   * notes, attachments and relationships too.
+   */
+  applyRemote: (change: RemoteChange) => void
   /** Sign-out. */
   reset: () => void
 }
+
+/** Records someone else made or changed (live updates), by id. */
+const touchedByOthers = new Set<ID>()
+export function markTouchedByOthers(ids: ID[]) {
+  for (const id of ids) touchedByOthers.add(id)
+}
+
+const restoredListeners = new Set<(workspaceId: ID) => void>()
+/** Deleted records came back (undo within the window): their workspace id. */
+export function onRecordsRestored(fn: (workspaceId: ID) => void) {
+  restoredListeners.add(fn)
+  return () => void restoredListeners.delete(fn)
+}
+
+export type RemoteChange =
+  | { upsert: Partial<KnowledgeData> }
+  | {
+      remove: {
+        topics?: ID[]
+        notes?: ID[]
+        attachments?: ID[]
+        relationships?: ID[]
+        tags?: ID[]
+      }
+    }
 
 export type KnowledgeState = KnowledgeData & KnowledgeActions
 
@@ -196,14 +228,23 @@ export const useKnowledgeStore = create<KnowledgeState>()((set, get) => {
     if (!undo) return
     const diff = diffFields(prev, next)
     if (!diff) return
-    const replay = (overlay: typeof diff.before) => {
-      commit(applyFields(data(), overlay))
+    // Only fields that still hold what this step left are restored: a field
+    // someone else changed since stays theirs.
+    const replay = (
+      target: typeof diff.before,
+      expected: typeof diff.before,
+      verb: "undo" | "redo"
+    ): string | void => {
+      const result = applyFieldsIfUnchanged(data(), target, expected)
+      if (!result.applied && result.skipped.length)
+        return `Can't ${verb}: ${changedBy(result.skipped[0])} changed this since`
+      commit(result.data)
       for (const id of undo.moved ?? []) sendMove(id)
     }
     record({
       label: undo.label,
-      undo: () => replay(diff.before),
-      redo: () => replay(diff.after),
+      undo: () => replay(diff.before, diff.after, "undo"),
+      redo: () => replay(diff.after, diff.before, "redo"),
     })
   }
 
@@ -255,6 +296,8 @@ export const useKnowledgeStore = create<KnowledgeState>()((set, get) => {
       opIds.forEach(cancel)
       opIds = []
       commit(restoreWithCounts(data(), removed))
+      // Others may have changed these records meanwhile: fetch them again.
+      if (workspaceId) for (const fn of restoredListeners) fn(workspaceId)
       return true
     }
     remove(next)
@@ -267,12 +310,57 @@ export const useKnowledgeStore = create<KnowledgeState>()((set, get) => {
     return { count, restore }
   }
 
+  /** Who last changed a record (for "Can't undo: Sam changed this since"). */
+  function changedBy({ collection, id }: { collection: string; id: ID }) {
+    const d = data()
+    const record = (d as unknown as Record<string, Record<ID, object>>)[
+      collection
+    ]?.[id] as { updatedBy?: string | null; workspaceId?: ID; topicId?: ID }
+    const ws =
+      record?.workspaceId ??
+      (record?.topicId ? d.topics[record.topicId]?.workspaceId : undefined)
+    const name = ws ? personName(ws, record?.updatedBy ?? null) : null
+    return name && name !== "you" ? name : "someone"
+  }
+
+  /**
+   * Whether others have added to what a step created: a topic, note, file or
+   * connection hanging off it that the step didn't make.
+   */
+  function othersAddedTo(created: Set<ID>) {
+    const d = data()
+    const topics = [...created].filter((id) => d.topics[id])
+    const inside = new Set(topics)
+    const foreign = (r: { id: ID }) =>
+      touchedByOthers.has(r.id) && !created.has(r.id)
+    for (const id of topics)
+      for (const child of ops.descendantIds(d, id)) {
+        if (foreign({ id: child })) return true
+        inside.add(child)
+      }
+    return (
+      Object.values(d.notes).some((n) => inside.has(n.topicId) && foreign(n)) ||
+      Object.values(d.attachments).some(
+        (a) => inside.has(a.topicId) && foreign(a)
+      ) ||
+      Object.values(d.relationships).some(
+        (r) => (inside.has(r.sourceId) || inside.has(r.targetId)) && foreign(r)
+      )
+    )
+  }
+
   /** Records an undoable create: undo deletes it (with the usual window). */
-  function recordCreate(label: string, remove: () => Removal) {
+  function recordCreate(
+    label: string,
+    remove: () => Removal,
+    createdIds: ID[] = []
+  ) {
     let removal: Removal | null = null
+    const created = new Set(createdIds)
     record({
       label,
       undo: () => {
+        if (othersAddedTo(created)) return "Can't undo: others have added to it"
         removal = remove()
       },
       redo: () => {
@@ -303,8 +391,10 @@ export const useKnowledgeStore = create<KnowledgeState>()((set, get) => {
       workspaceId: opts.workspaceId,
       label: duplicate ? "Duplicate topic" : "Paste",
     })
-    recordCreate(duplicate ? "Duplicate" : "Paste", () =>
-      get().deleteTopics(result.rootIds)
+    recordCreate(
+      duplicate ? "Duplicate" : "Paste",
+      () => get().deleteTopics(result.rootIds),
+      Object.values(result.copyMap)
     )
     return result.rootIds
   }
@@ -446,7 +536,9 @@ export const useKnowledgeStore = create<KnowledgeState>()((set, get) => {
         label: "Add topic",
       })
       commit(result.data)
-      recordCreate("Add topic", () => get().deleteTopics([result.id]))
+      recordCreate("Add topic", () => get().deleteTopics([result.id]), [
+        result.id,
+      ])
       return result.id
     },
 
@@ -703,6 +795,32 @@ export const useKnowledgeStore = create<KnowledgeState>()((set, get) => {
       })),
 
     forgetWorkspace: (id) => set((s) => removeWorkspace(pickData(s), id)),
+
+    applyRemote: (change) =>
+      set((s) => {
+        let next: KnowledgeData = pickData(s)
+        if ("upsert" in change) {
+          for (const [collection, records] of Object.entries(change.upsert))
+            next = {
+              ...next,
+              [collection]: {
+                ...next[collection as keyof KnowledgeData],
+                ...records,
+              },
+            }
+          return next
+        }
+        const { topics = [], ...rest } = change.remove
+        if (topics.length) next = ops.deleteTopics(next, topics).data
+        for (const [collection, ids] of Object.entries(rest)) {
+          const key = collection as keyof KnowledgeData
+          if (!ids?.some((id) => next[key][id])) continue
+          const copy = { ...next[key] }
+          for (const id of ids) delete copy[id]
+          next = { ...next, [key]: copy }
+        }
+        return next
+      }),
 
     setNoteVersion: (id, version) =>
       set((s) => {

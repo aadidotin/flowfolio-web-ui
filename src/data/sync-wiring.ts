@@ -18,7 +18,7 @@ import {
   waitUntilIdle,
   type Op,
 } from "@/sync/queue"
-import { useKnowledgeStore } from "@/store/knowledge-store"
+import { onRecordsRestored, useKnowledgeStore } from "@/store/knowledge-store"
 import {
   loadWorkspace,
   loadWorkspaceList,
@@ -26,7 +26,19 @@ import {
   reloadWorkspace,
   useOpenWorkspace,
 } from "./loaders"
+import { registerLiveApply } from "@/live/apply"
+import { refuse, type LockHolder } from "@/live/note-lock"
+import { startSelectionSync } from "@/live/presence"
 import { fromApi } from "./mappers"
+
+// Live updates: others' changes (and my own, echoed) applied as they come.
+registerLiveApply()
+startSelectionSync()
+
+// Undoing a delete brings back my copy: others may have edited it meanwhile.
+onRecordsRestored((id) => {
+  void waitUntilIdle(id).then(() => reloadWorkspace(id))
+})
 
 // The prototype kept everything in localStorage; the server has it now.
 localStorage.removeItem("lattice:knowledge")
@@ -117,6 +129,14 @@ onOpRejected((op, error) => {
       useNoteConflicts.getState().record(op.meta.noteId, theirs)
       return true
     }
+  }
+  // Someone else is editing the note: keep my text on screen, unsaved.
+  if (error.code === "note_locked" && op.meta?.noteId) {
+    refuse(
+      op.meta.noteId,
+      (error.data as { holder?: LockHolder })?.holder ?? null
+    )
+    return true
   }
   const id = op.workspaceId
   if (!id) return

@@ -4,7 +4,7 @@ import {
   PlusIcon,
   Trash2Icon,
 } from "lucide-react"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { toast } from "sonner"
 import { cn } from "cn"
 
@@ -18,6 +18,11 @@ import { ContentGate } from "./content-gate"
 import { useCanEdit } from "@/features/workspace/use-can-edit"
 import { NoteConflictBanner } from "./note-conflict-banner"
 import { NoteEditor } from "./note-editor"
+import { useFieldDraft } from "./use-field-draft"
+import { NoteLockBanner } from "./note-lock-banner"
+import type { Editor } from "@tiptap/react"
+import { saveNoteContent } from "@/live/note-lock"
+import { useNoteLock } from "@/live/use-note-lock"
 import { useTopicNotes } from "./use-topic-content"
 import { usePersonName } from "@/features/members/person-name"
 
@@ -96,19 +101,27 @@ function NoteCard({
 }) {
   const updateNote = useKnowledgeStore((s) => s.updateNote)
   const deleteNote = useKnowledgeStore((s) => s.deleteNote)
-  const [title, setTitle] = useState(note.title)
-  // The title changed elsewhere (their copy of a note, undo): show it.
-  const [shownTitle, setShownTitle] = useState(note.title)
-  if (note.title !== shownTitle) {
-    setShownTitle(note.title)
-    setTitle(note.title)
-  }
+  // The title changed elsewhere (others, undo): shown unless I'm typing it.
+  const titleDraft = useFieldDraft(note.title)
+  const { value: title, setValue: setTitle } = titleDraft
   const [open, setOpen] = useState(true)
   const now = useNow()
   const workspaceId = useKnowledgeStore(
     (s) => s.topics[note.topicId]?.workspaceId ?? ""
   )
   const editedBy = usePersonName(workspaceId, note.updatedBy)
+  // One editor at a time: who holds this note, if not me here.
+  const { view, lock } = useNoteLock(note.id)
+  const editorRef = useRef<Editor | null>(null)
+  const takenByOther = view.kind === "other" || view.kind === "refused"
+  const copyMine = async () => {
+    try {
+      await navigator.clipboard.writeText(editorRef.current?.getText() ?? "")
+      toast.success("Your text is copied")
+    } catch {
+      toast.error("Couldn't copy the text")
+    }
+  }
 
   const remove = () => {
     const { restore } = deleteNote(note.id)
@@ -143,12 +156,14 @@ function NoteCard({
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          onBlur={() =>
-            title.trim() !== note.title &&
-            updateNote(note.id, { title: title.trim() })
-          }
+          onFocus={titleDraft.start}
+          onBlur={() => {
+            if (titleDraft.changed && title.trim() !== note.title)
+              updateNote(note.id, { title: title.trim() })
+            titleDraft.end()
+          }}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-          readOnly={!editable}
+          readOnly={!editable || takenByOther}
           placeholder="Untitled note"
           aria-label="Note title"
           maxLength={120}
@@ -173,13 +188,20 @@ function NoteCard({
         )}
       </header>
       <NoteConflictBanner noteId={note.id} workspaceId={workspaceId} />
+      {editable && <NoteLockBanner view={view} onCopy={copyMine} />}
       {open ? (
         <div className="px-3 pt-1 pb-2">
           <NoteEditor
             content={note.content}
             autoFocus={autoFocus}
             editable={editable}
-            onChange={(content) => updateNote(note.id, { content })}
+            locked={view.kind === "other"}
+            frozen={view.kind === "refused"}
+            onFocus={editable ? lock.focus : undefined}
+            onKeystroke={editable ? lock.keystroke : undefined}
+            onBlur={editable ? lock.blur : undefined}
+            editorRef={editorRef}
+            onChange={(content) => saveNoteContent(note.id, content)}
           />
         </div>
       ) : (

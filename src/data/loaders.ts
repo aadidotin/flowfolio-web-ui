@@ -28,6 +28,7 @@ import {
   conflictedNote,
   useNoteConflicts,
 } from "@/features/details/note-conflicts"
+import { connectLive, disconnectLive } from "@/live/connection"
 import { fromApi } from "./mappers"
 
 const store = () => useKnowledgeStore.getState()
@@ -142,18 +143,29 @@ export async function openWorkspace(workspaceId: ID, signal?: AbortSignal) {
   })
   store().markOpened(workspaceId)
   void loadMembers(workspaceId)
+  // The record first: its last_event_id is where live updates pick up, so
+  // nothing saved after the contents are read is missed.
+  let since: number | null = null
   const id = toServer(workspaceId)
   if (id)
-    void request<WorkspaceRead>(`/v1/workspaces/${id}/open`, {
-      method: "POST",
-      signal,
-    })
-      .then((w) => store().upsertWorkspace(fromApi.workspace(w)))
-      .catch(() => undefined)
+    try {
+      const w = await request<WorkspaceRead>(`/v1/workspaces/${id}/open`, {
+        method: "POST",
+        signal,
+      })
+      store().upsertWorkspace(fromApi.workspace(w))
+      // No events yet: everything from the start is what I'd miss.
+      since = w.last_event_id ?? 0
+    } catch (error) {
+      if (isAbort(error)) return
+      // Loading the contents below says what went wrong.
+    }
   try {
     await loadWorkspace(workspaceId, signal)
-    if (useOpenWorkspace.getState().workspaceId === workspaceId)
+    if (useOpenWorkspace.getState().workspaceId === workspaceId) {
       useOpenWorkspace.setState({ state: "ready" })
+      connectLive(workspaceId, since)
+    }
   } catch (error) {
     if (isAbort(error)) return
     if (useOpenWorkspace.getState().workspaceId !== workspaceId) return
@@ -182,7 +194,7 @@ export async function refreshWorkspaceRecord(workspaceId: ID): Promise<void> {
  * I was removed from a workspace (or it was deleted): leave it if it's open,
  * say so, and forget it and its unsent changes.
  */
-export function lostAccess(workspaceId: ID) {
+export function lostAccess(workspaceId: ID, reason?: "removed") {
   const workspace = store().workspaces[workspaceId]
   if (!workspace) return
   dropWorkspaceOps(workspaceId)
@@ -191,7 +203,11 @@ export function lostAccess(workspaceId: ID) {
     // (Imported late: the router imports the pages, which import this.)
     void import("@/router").then(({ router }) => router.navigate("/"))
   }
-  toast(`You no longer have access to “${workspace.name}”`, {
+  const message =
+    reason === "removed"
+      ? `You were removed from “${workspace.name}”`
+      : `You no longer have access to “${workspace.name}”`
+  toast(message, {
     duration: 8000,
   })
   store().forgetWorkspace(workspaceId)
@@ -204,6 +220,7 @@ export function reloadWorkspace(workspaceId: ID) {
 }
 
 export function closeWorkspace() {
+  disconnectLive()
   useOpenWorkspace.setState({ workspaceId: null, state: "loading" })
 }
 

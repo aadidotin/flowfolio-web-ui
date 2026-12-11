@@ -4,12 +4,14 @@
  * snapshots can't work with a server: restoring one would change data the
  * change queue doesn't know about.)
  */
+import { toast } from "sonner"
 import { create } from "zustand"
 
 export interface Command {
   label: string
-  undo: () => void
-  redo: () => void
+  /** Returns a message instead when it can't (the step is then dropped). */
+  undo: () => string | void
+  redo: () => string | void
   /** Same key within 2 s → merged (typing in a note), keeping the first undo. */
   mergeKey?: string
   at: number
@@ -54,10 +56,10 @@ export function record(cmd: Omit<Command, "at">) {
 /** Whether undo/redo is replaying a command (it then records nothing). */
 export const isReplaying = () => applying
 
-function run(fn: () => void) {
+function run(fn: () => string | void): string | void {
   applying = true
   try {
-    fn()
+    return fn()
   } finally {
     applying = false
   }
@@ -71,7 +73,13 @@ export function undo(): boolean {
     sync()
     return false
   }
-  run(cmd.undo)
+  const refused = run(cmd.undo)
+  if (refused) {
+    // Someone else changed it since: this step can't come back.
+    toast(refused)
+    sync()
+    return false
+  }
   future.push(cmd)
   sync()
   return true
@@ -80,7 +88,12 @@ export function undo(): boolean {
 export function redo(): boolean {
   const cmd = future.pop()
   if (!cmd) return false
-  run(cmd.redo)
+  const refused = run(cmd.redo)
+  if (refused) {
+    toast(refused)
+    sync()
+    return false
+  }
   past.push({ ...cmd, at: Date.now() })
   sync()
   return true

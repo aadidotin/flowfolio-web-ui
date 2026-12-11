@@ -23,7 +23,13 @@ import {
   QuoteIcon,
   UnlinkIcon,
 } from "lucide-react"
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react"
 import { cn } from "cn"
 
 import {
@@ -56,6 +62,12 @@ export function NoteEditor({
   placeholder = "Write something…",
   autoFocus = false,
   editable = true,
+  locked = false,
+  frozen = false,
+  onFocus,
+  onKeystroke,
+  onBlur,
+  editorRef,
 }: {
   content: JSONContent
   onChange: (doc: JSONContent) => void
@@ -63,7 +75,17 @@ export function NoteEditor({
   autoFocus?: boolean
   /** False: read only (a view-only workspace), with no toolbar. */
   editable?: boolean
+  /** Someone else is editing it: read only, following their text. */
+  locked?: boolean
+  /** My typing was refused: read only, my text kept on screen, unsaved. */
+  frozen?: boolean
+  onFocus?: () => void
+  onKeystroke?: () => void
+  /** After the last change is flushed. */
+  onBlur?: () => void
+  editorRef?: RefObject<Editor | null>
 }) {
+  const canType = editable && !locked && !frozen
   const timer = useRef<number | undefined>(undefined)
   const pending = useRef<JSONContent | null>(null)
   /** When the unsaved change started (for SAVE_MAX_WAIT). */
@@ -71,12 +93,22 @@ export function NoteEditor({
   /** The last document sent or received, serialised for comparison. */
   const lastSaved = useRef(key(content))
   const onChangeRef = useRef(onChange)
+  const activity = useRef({ onFocus, onKeystroke, onBlur })
+  const frozenRef = useRef(frozen)
   useEffect(() => {
     onChangeRef.current = onChange
+    activity.current = { onFocus, onKeystroke, onBlur }
+    frozenRef.current = frozen
   })
 
   const flush = () => {
     window.clearTimeout(timer.current)
+    if (frozenRef.current) {
+      // Refused: what I typed stays on screen only.
+      pending.current = null
+      pendingSince.current = null
+      return
+    }
     if (
       pending.current !== null &&
       key(pending.current) !== lastSaved.current
@@ -104,12 +136,13 @@ export function NoteEditor({
       Placeholder.configure({ placeholder }),
     ],
     content,
-    editable,
-    autofocus: autoFocus && editable ? "end" : false,
+    editable: canType,
+    autofocus: autoFocus && canType ? "end" : false,
     editorProps: {
       attributes: { class: "note-content", "aria-label": "Note content" },
     },
     onUpdate: ({ editor }) => {
+      activity.current.onKeystroke?.()
       pending.current = editor.getJSON()
       const now = Date.now()
       pendingSince.current ??= now
@@ -118,29 +151,48 @@ export function NoteEditor({
       else
         timer.current = window.setTimeout(() => flushRef.current(), SAVE_DELAY)
     },
-    onBlur: () => flushRef.current(),
+    onFocus: () => activity.current.onFocus?.(),
+    onBlur: () => {
+      flushRef.current()
+      activity.current.onBlur?.()
+    },
   })
-
-  // The role can change while the note is open.
   useEffect(() => {
-    if (editor && editor.isEditable !== editable) editor.setEditable(editable)
-  }, [editor, editable])
+    if (editorRef) editorRef.current = editor
+  }, [editor, editorRef])
+
+  // The role, or who is editing, can change while the note is open.
+  useEffect(() => {
+    if (editor && editor.isEditable !== canType)
+      editor.setEditable(canType, false)
+  }, [editor, canType])
+
+  // No longer refused: show the note as it is now (my typing was dropped).
+  const wasFrozen = useRef(frozen)
+  useEffect(() => {
+    if (!editor || frozen === wasFrozen.current) return
+    wasFrozen.current = frozen
+    if (frozen) return
+    lastSaved.current = key(content)
+    editor.commands.setContent(content, { emitUpdate: false })
+  }, [frozen, content, editor])
 
   // Flush unsaved changes when the editor goes away.
   useEffect(() => () => flushRef.current(), [])
 
-  // Content changed elsewhere (e.g. undo): load it unless the user is typing.
+  // Content changed elsewhere (undo, someone else typing): load it unless
+  // I'm typing, or my refused text is on screen.
   useEffect(() => {
-    if (!editor || key(content) === lastSaved.current || editor.isFocused)
-      return
+    if (!editor || frozen || key(content) === lastSaved.current) return
+    if (editor.isFocused && canType) return
     lastSaved.current = key(content)
     editor.commands.setContent(content, { emitUpdate: false })
-  }, [content, editor])
+  }, [content, editor, frozen, canType])
 
   if (!editor) return null
   return (
     <div className="group/editor flex flex-col">
-      {editable && <Toolbar editor={editor} />}
+      {canType && <Toolbar editor={editor} />}
       <EditorContent editor={editor} />
     </div>
   )

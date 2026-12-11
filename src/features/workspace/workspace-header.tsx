@@ -34,6 +34,7 @@ import { useUIStore, type ViewMode } from "@/store/ui-store"
 import { SaveIndicator } from "./save-indicator"
 import { ShareDialog } from "./share-dialog"
 import { useCanEdit } from "./use-can-edit"
+import { PresenceAvatars } from "./presence-avatars"
 import { isShared } from "@/store/permissions"
 
 function IconButton({
@@ -301,6 +302,7 @@ export function WorkspaceHeader({
             View only
           </span>
         )}
+        <PresenceAvatars />
         <ShareDialog workspace={workspace} />
       </div>
     </header>

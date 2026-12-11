@@ -41,6 +41,7 @@ import { useCanvasShortcuts } from "./use-canvas-shortcuts"
 import { useCanEdit } from "@/features/workspace/use-can-edit"
 import { useAxisLock } from "./use-axis-lock"
 import { relationshipIdFromEdge, useTopicCommands } from "./use-topic-commands"
+import { dragEnded, dragging } from "@/live/apply"
 
 const nodeTypes: NodeTypes = { topic: TopicNode as NodeTypes[string] }
 const edgeTypes: EdgeTypes = {
@@ -198,7 +199,11 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
   )
 
   const onNodeDragStart: OnNodeDrag<TopicFlowNode> = useCallback(
-    (event, _node, dragged) => axisLock.begin(dragged, event),
+    (event, _node, dragged) => {
+      // Live updates leave these cards where the pointer has them.
+      for (const n of dragged) dragging.add(n.id)
+      axisLock.begin(dragged, event)
+    },
     [axisLock]
   )
 
@@ -233,6 +238,10 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
         )
       }
       axisLock.end()
+      // After the drop is queued: a position someone set meanwhile applies
+      // only to cards that didn't move.
+      for (const n of dragged) dragging.delete(n.id)
+      dragEnded(dragged.map((n) => n.id))
       setDragPositions((p) => {
         const next = { ...p }
         for (const n of dragged) delete next[n.id]

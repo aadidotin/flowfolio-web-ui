@@ -10,12 +10,14 @@ import {
   CornerDownRightIcon,
   FileTextIcon,
   GitForkIcon,
+  PencilIcon,
   PlusIcon,
 } from "lucide-react"
 import { memo, useEffect, useRef } from "react"
 import { cn } from "cn"
 
-import { chipStyle, colorValue, tint } from "@/domain/colors"
+import { chipStyle, colorValue, memberColor, tint } from "@/domain/colors"
+import { useCardPresence } from "@/live/presence"
 import {
   DIRECTIONS,
   opposite,
@@ -125,6 +127,8 @@ export const TopicNode = memo(function TopicNode({
     !detailsOpen
   const isRoot = depth === 0
   const accent = topic.color ? colorValue(topic.color) : null
+  // Others here: who has this card selected, who is editing its notes.
+  const { watcher, others, editor } = useCardPresence(id)
   const hasFooter = tags.length > 0 || noteCount > 0
 
   return (
@@ -176,12 +180,36 @@ export const TopicNode = memo(function TopicNode({
         )}
         style={{
           width: LAYOUT.cardWidth,
+          ...(watcher && {
+            outline: `2px solid ${memberColor(watcher.color)}`,
+            outlineOffset: 2,
+          }),
           background:
             isRoot && topic.color
               ? `color-mix(in oklab, ${accent} 9%, var(--card))`
               : undefined,
         }}
       >
+        {watcher && (
+          <span
+            className="pointer-events-none absolute -top-5 left-1 max-w-[80%] truncate rounded-t-md px-1.5 py-px text-[10px] leading-4 font-medium text-white"
+            style={{ background: memberColor(watcher.color) }}
+          >
+            {watcher.fullName}
+            {others > 0 && ` +${others}`}
+          </span>
+        )}
+        {editor && (
+          <span
+            role="img"
+            aria-label={`${editor.fullName} is editing a note`}
+            title={`${editor.fullName} is editing a note`}
+            className="pointer-events-none absolute -top-2 -right-2 z-10 flex size-5 items-center justify-center rounded-full text-white shadow-xs ring-2 ring-background"
+            style={{ background: memberColor(editor.color) }}
+          >
+            <PencilIcon className="size-3" />
+          </span>
+        )}
         {/* Parent → subtopic lines: one attachment point per side (graph.ts
             picks the pair facing each other). */}
         {DIRECTIONS.map((d) => (

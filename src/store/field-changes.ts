@@ -78,3 +78,47 @@ export function applyFields(
   }
   return next as unknown as KnowledgeData
 }
+
+/**
+ * Like `applyFields`, but sets a field only if it still holds `expected`'s
+ * value: undo and redo restore only what nobody else has changed since.
+ */
+export function applyFieldsIfUnchanged(
+  data: KnowledgeData,
+  target: FieldOverlay,
+  expected: FieldOverlay
+): {
+  data: KnowledgeData
+  applied: number
+  skipped: { collection: Collection; id: ID }[]
+} {
+  const next = { ...data } as Record<Collection, Record<ID, object>>
+  let applied = 0
+  const skipped: { collection: Collection; id: ID }[] = []
+  for (const c of COLLECTIONS) {
+    const fields = target[c] as Record<ID, Record<string, unknown>> | undefined
+    if (!fields) continue
+    const want = (expected[c] ?? {}) as Record<ID, Record<string, unknown>>
+    let copy: Record<ID, object> | null = null
+    for (const [id, patch] of Object.entries(fields)) {
+      const record = next[c][id] as Record<string, unknown> | undefined
+      if (!record) continue
+      const allowed: Record<string, unknown> = {}
+      let any = false
+      for (const [key, value] of Object.entries(patch)) {
+        if (same(record[key], want[id]?.[key])) {
+          allowed[key] = value
+          any = true
+          applied++
+        }
+      }
+      if (Object.keys(allowed).length < Object.keys(patch).length)
+        skipped.push({ collection: c, id })
+      if (!any) continue
+      copy ??= { ...next[c] }
+      copy[id] = { ...record, ...allowed }
+    }
+    if (copy) next[c] = copy
+  }
+  return { data: next as unknown as KnowledgeData, applied, skipped }
+}

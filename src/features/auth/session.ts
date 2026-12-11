@@ -60,11 +60,23 @@ export function sessionSignal() {
   return controller.signal
 }
 
+const refreshedListeners = new Set<(token: string) => void>()
+
+/** Called with each new access token (the live connection re-authenticates). */
+export function onTokenRefreshed(fn: (token: string) => void) {
+  refreshedListeners.add(fn)
+  return () => void refreshedListeners.delete(fn)
+}
+
+/** When the access token expires (epoch ms), or 0 without one. */
+export const accessTokenExpiry = () => (accessToken ? accessTokenExpiresAt : 0)
+
 /** Saves tokens from login or refresh. */
 function storeTokens(tokens: TokenResponse) {
   accessToken = tokens.access_token
   accessTokenExpiresAt = Date.now() + tokens.expires_in * 1000
   localStorage.setItem(REFRESH_TOKEN_KEY, tokens.refresh_token)
+  for (const fn of refreshedListeners) fn(tokens.access_token)
 }
 
 /** A valid access token, refreshing first if it is missing or about to expire. */

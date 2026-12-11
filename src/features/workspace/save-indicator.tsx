@@ -3,6 +3,8 @@ import {
   CloudOffIcon,
   CloudUploadIcon,
   LoaderCircleIcon,
+  RadioIcon,
+  RefreshCwIcon,
 } from "lucide-react"
 
 import {
@@ -11,11 +13,13 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { timeAgo, useNow } from "@/lib/time"
+import { useLiveStatus } from "@/live/connection"
 import { useSyncStatus } from "@/sync/status"
 
 /** Whether changes have reached the server. */
 export function SaveIndicator({ updatedAt }: { updatedAt: number }) {
   const { state, pending } = useSyncStatus()
+  const live = useLiveStatus((s) => s.state)
   const now = useNow()
 
   const view = {
@@ -41,6 +45,24 @@ export function SaveIndicator({ updatedAt }: { updatedAt: number }) {
     },
   }[state]
 
+  // Saved and connected: everyone's changes arrive as they happen.
+  const shown =
+    state === "saved" && live === "live"
+      ? {
+          icon: <RadioIcon className="size-3.5 text-emerald-500" />,
+          text: "Live",
+          tip: `All changes are saved. Changes others make appear as they happen. Saved ${timeAgo(updatedAt, now)}.`,
+        }
+      : live === "reconnecting" && state !== "offline"
+        ? {
+            icon: (
+              <RefreshCwIcon className="size-3.5 animate-spin text-amber-500" />
+            ),
+            text: "Reconnecting…",
+            tip: "Live updates paused: reconnecting. Your changes still save.",
+          }
+        : view
+
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -48,11 +70,11 @@ export function SaveIndicator({ updatedAt }: { updatedAt: number }) {
           className="mr-1 hidden items-center gap-1 text-xs text-muted-foreground lg:inline-flex"
           aria-live="polite"
         >
-          {view.icon}
-          {view.text}
+          {shown.icon}
+          {shown.text}
         </span>
       </TooltipTrigger>
-      <TooltipContent className="max-w-64">{view.tip}</TooltipContent>
+      <TooltipContent className="max-w-64">{shown.tip}</TooltipContent>
     </Tooltip>
   )
 }
