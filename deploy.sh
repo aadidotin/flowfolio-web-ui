@@ -30,6 +30,8 @@ ssh -o ConnectTimeout=10 -o BatchMode=yes "$SERVER" true \
   || die "cannot reach $SERVER (is Tailscale running?)"
 ssh "$SERVER" "[ -d '$SITE/releases' ]" \
   || die "$SITE/releases does not exist on the server"
+ssh "$SERVER" "[ ! -e '$SITE/current' ] || [ -L '$SITE/current' ]" \
+  || die "$SITE/current is a real folder, not a link. Move it aside once (mv current current.old) and run again"
 
 # 2. Install, test, build
 say "Installing dependencies"
