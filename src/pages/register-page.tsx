@@ -1,7 +1,6 @@
 import { Loader2Icon } from "lucide-react"
 import { useState, type FormEvent } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router"
-import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -14,8 +13,7 @@ import {
   PasswordInput,
   useCooldown,
 } from "@/features/auth/auth-layout"
-import { completeSignIn } from "@/features/auth/auth-store"
-import { markCodeSent } from "@/features/auth/code-sent"
+import { savePendingSignupFrom } from "@/features/auth/pending-signup"
 import { ApiError, formatWait } from "@/lib/api/errors"
 
 type FieldName = "fullName" | "email" | "password" | "confirm"
@@ -44,6 +42,15 @@ export function RegisterPage() {
   // From an invite: the email is the invited one and can't be changed.
   const fromInvite =
     params.get("invite") === "1" && Boolean(params.get("email"))
+  /** ?next (and the invite) for the code screen. */
+  const carried = () => {
+    const q = new URLSearchParams()
+    if (fromInvite) q.set("invite", "1")
+    if (fromInvite) q.set("email", values.email)
+    if (next) q.set("next", next)
+    const s = q.toString()
+    return s ? `?${s}` : ""
+  }
   const loginHref = (email?: string) => {
     const q = new URLSearchParams()
     if (fromInvite) q.set("invite", "1")
@@ -88,8 +95,10 @@ export function RegisterPage() {
     const { fullName, email, password } = values
     setSubmitting(true)
     try {
-      await authApi.register({ email, password, fullName })
-      markCodeSent() // the code screen won't ask for another one
+      // No account yet: it is created once the emailed code is entered.
+      savePendingSignupFrom(
+        await authApi.register({ email, password, fullName })
+      )
     } catch (error) {
       if (!(error instanceof ApiError)) throw error
       if (error.status === 409) setEmailTaken(true)
@@ -111,14 +120,7 @@ export function RegisterPage() {
       return
     }
 
-    // The account exists now: sign in with the same details.
-    try {
-      await completeSignIn(await authApi.login(email, password))
-      // RedirectIfAuthenticated takes over from here.
-    } catch {
-      navigate(loginHref(email.trim()), { replace: true })
-      toast.success("Account created. Please sign in.")
-    }
+    navigate(`/verify-email${carried()}`)
   }
 
   const locked = cooldown.remaining > 0

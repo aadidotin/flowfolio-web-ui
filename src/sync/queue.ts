@@ -400,10 +400,9 @@ function handleFailure(op: Op, error: unknown): boolean {
       : new ApiError({ status: 0, message: String(error) })
   const { status: code } = apiError
 
-  // The session ended (refresh failed), or the account must confirm its
-  // email first: keep the op for when that's done. A retry isn't a new
-  // attempt: the op may still be merged into.
-  if (code === 401 || apiError.code === "email_unverified") {
+  // The session ended (refresh failed): keep the op for the next sign-in.
+  // A retry isn't a new attempt: the op may still be merged into.
+  if (code === 401) {
     op.attempts--
     retryAt = Date.now() + 5_000
     return false

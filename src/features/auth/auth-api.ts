@@ -1,10 +1,10 @@
 import { request } from "@/lib/api/client"
-import type { TokenResponse, UserRead } from "@/lib/api/types"
+import type { SignupStarted, TokenResponse, UserRead } from "@/lib/api/types"
 
 export const authApi = {
-  /** Creates the account. Returns no tokens: sign in next. */
+  /** Starts a sign-up: emails a code. No account exists until it's entered. */
   register: (input: { email: string; password: string; fullName: string }) =>
-    request<UserRead>("/v1/auth/register", {
+    request<SignupStarted>("/v1/auth/register", {
       method: "POST",
       json: {
         email: input.email.trim(),
@@ -24,16 +24,21 @@ export const authApi = {
 
   me: () => request<UserRead>("/v1/users/me"),
 
-  /** Confirms the account's email with the 6-digit code that was sent to it. */
-  verifyEmail: (code: string) =>
-    request<UserRead>("/v1/auth/verify-email", {
+  /** The emailed code: creates the account and signs in. */
+  confirmSignup: (ticket: string, code: string) =>
+    request<TokenResponse>("/v1/auth/register/confirm", {
       method: "POST",
-      json: { code },
+      json: { signup_ticket: ticket, code },
+      auth: false,
     }),
 
-  /** Sends a new code (replaces the old one). 429 if asked too soon. */
-  resendCode: () =>
-    request<void>("/v1/auth/verify-email/resend", { method: "POST" }),
+  /** Emails a new code (replaces the old one). 429 if asked too soon. */
+  resendSignupCode: (ticket: string) =>
+    request<void>("/v1/auth/register/resend", {
+      method: "POST",
+      json: { signup_ticket: ticket },
+      auth: false,
+    }),
 
   updateMe: (patch: { fullName: string }) =>
     request<UserRead>("/v1/users/me", {

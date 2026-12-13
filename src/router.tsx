@@ -1,11 +1,7 @@
 import { createBrowserRouter } from "react-router"
 
 import { AppShell } from "@/components/app/app-shell"
-import {
-  RedirectIfAuthenticated,
-  RequireAuth,
-  RequireVerified,
-} from "@/features/auth/guards"
+import { RedirectIfAuthenticated, RequireAuth } from "@/features/auth/guards"
 import { WorkspacePage } from "@/features/workspace/workspace-page"
 import { DashboardPage } from "@/pages/dashboard-page"
 import { InvitePage } from "@/pages/invite-page"
@@ -24,6 +20,8 @@ export const router = createBrowserRouter([
     children: [
       { path: "login", element: <LoginPage /> },
       { path: "register", element: <RegisterPage /> },
+      // The sign-up's emailed code (the account is created once it's entered).
+      { path: "verify-email", element: <VerifyEmailPage /> },
     ],
   },
   // Joining from an invite link: works signed in or out.
@@ -32,37 +30,30 @@ export const router = createBrowserRouter([
   {
     element: <RequireAuth />,
     children: [
-      // Confirming the email comes before anything else.
-      { path: "verify-email", element: <VerifyEmailPage /> },
       {
-        element: <RequireVerified />,
+        element: <AppShell />,
         children: [
+          { index: true, element: <DashboardPage /> },
           {
-            element: <AppShell />,
-            children: [
-              { index: true, element: <DashboardPage /> },
-              {
-                path: "workspaces",
-                element: <WorkspaceListPage key="active" filter="active" />,
-              },
-              {
-                path: "shared",
-                element: <WorkspaceListPage key="shared" filter="shared" />,
-              },
-              {
-                path: "starred",
-                element: <WorkspaceListPage key="starred" filter="starred" />,
-              },
-              {
-                path: "archived",
-                element: <WorkspaceListPage key="archived" filter="archived" />,
-              },
-              { path: "templates", element: <TemplatesPage /> },
-              { path: "settings", element: <SettingsPage /> },
-              { path: "w/:workspaceId", element: <WorkspacePage /> },
-              { path: "*", element: <NotFoundPage /> },
-            ],
+            path: "workspaces",
+            element: <WorkspaceListPage key="active" filter="active" />,
           },
+          {
+            path: "shared",
+            element: <WorkspaceListPage key="shared" filter="shared" />,
+          },
+          {
+            path: "starred",
+            element: <WorkspaceListPage key="starred" filter="starred" />,
+          },
+          {
+            path: "archived",
+            element: <WorkspaceListPage key="archived" filter="archived" />,
+          },
+          { path: "templates", element: <TemplatesPage /> },
+          { path: "settings", element: <SettingsPage /> },
+          { path: "w/:workspaceId", element: <WorkspacePage /> },
+          { path: "*", element: <NotFoundPage /> },
         ],
       },
     ],

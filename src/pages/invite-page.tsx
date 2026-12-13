@@ -1,6 +1,6 @@
 import { Loader2Icon } from "lucide-react"
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { Link, Navigate, useNavigate, useParams } from "react-router"
+import { Link, useNavigate, useParams } from "react-router"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -62,12 +62,6 @@ export function InvitePage() {
 
   if (status === "loading") return <FullPageSpinner />
   const here = `/invite/${token}`
-  // A new (or never confirmed) account confirms its email first, then
-  // comes back here.
-  if (status === "authenticated" && user && !user.emailVerified)
-    return (
-      <Navigate to={`/verify-email?next=${encodeURIComponent(here)}`} replace />
-    )
 
   if (failed)
     return (

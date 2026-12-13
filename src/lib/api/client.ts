@@ -32,17 +32,6 @@ export interface RequestOptions {
 
 const DEFAULT_TIMEOUT_MS = 30_000
 
-const unverifiedListeners = new Set<() => void>()
-
-/**
- * Runs `fn` whenever the server refuses a request because the account hasn't
- * confirmed its email yet (403 `email_unverified`).
- */
-export function onEmailUnverified(fn: () => void) {
-  unverifiedListeners.add(fn)
-  return () => void unverifiedListeners.delete(fn)
-}
-
 /**
  * Calls the API. Attaches the access token, refreshes and retries once on a
  * 401, and turns every failure into an ApiError. Cancelled requests reject
@@ -63,13 +52,7 @@ export async function request<T>(
     token = await refreshAccessToken() // throws (and signs out) if the session is over
     response = await send(path, options, token)
   }
-  try {
-    return await parse<T>(response, options.responseType ?? "json")
-  } catch (error) {
-    if (error instanceof ApiError && error.code === "email_unverified")
-      for (const fn of unverifiedListeners) fn()
-    throw error
-  }
+  return parse<T>(response, options.responseType ?? "json")
 }
 
 async function send(

@@ -1,6 +1,6 @@
 import { Loader2Icon } from "lucide-react"
 import { useState, type FormEvent } from "react"
-import { Link, useSearchParams } from "react-router"
+import { Link, useNavigate, useSearchParams } from "react-router"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -14,12 +14,16 @@ import {
   useCooldown,
 } from "@/features/auth/auth-layout"
 import { completeSignIn, useAuthStore } from "@/features/auth/auth-store"
+import { savePendingSignupFrom } from "@/features/auth/pending-signup"
 import { ApiError, formatWait } from "@/lib/api/errors"
+import type { SignupStarted } from "@/lib/api/types"
+import type { VerifyEmailState } from "@/pages/verify-email-page"
 
 type Errors = { email?: string; password?: string }
 
 export function LoginPage() {
   const [params] = useSearchParams()
+  const navigate = useNavigate()
   const signedOutReason = useAuthStore((s) => s.signedOutReason)
   const [email, setEmail] = useState(() => params.get("email") ?? "")
   const [password, setPassword] = useState("")
@@ -69,6 +73,15 @@ export function LoginPage() {
           setFormError("Incorrect email or password.")
           break
         case 403:
+          if (error.code === "signup_pending") {
+            // No account yet: the sign-up still waits for its code.
+            savePendingSignupFrom(error.data as SignupStarted)
+            const q = next ? `?next=${encodeURIComponent(next)}` : ""
+            navigate(`/verify-email${q}`, {
+              state: { fromSignIn: true } satisfies VerifyEmailState,
+            })
+            return
+          }
           setFormError("This account is disabled.")
           break
         case 429:

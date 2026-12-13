@@ -12,11 +12,20 @@ export interface TokenResponse {
   refresh_token_expires_in: number
 }
 
+/** POST /auth/register: a pending sign-up (no account yet). Also the `data`
+ * of a 403 `signup_pending` from POST /auth/login (with `code`). */
+export interface SignupStarted {
+  signup_ticket: string
+  email: string
+  /** Seconds until another code may be asked for. */
+  resend_in: number
+}
+
 export interface UserRead {
   id: string
   email: string
   full_name: string
-  /** False until the account confirms its email (absent before that ships). */
+  /** Always true: an account is created only once its sign-up code is entered. */
   email_verified?: boolean
   created_at: string
   updated_at: string

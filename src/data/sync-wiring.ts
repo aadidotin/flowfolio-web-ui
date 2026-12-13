@@ -47,10 +47,7 @@ localStorage.removeItem("lattice:knowledge")
 
 let startedFor: string | null = null
 useAuthStore.subscribe((s) => {
-  // Nothing loads until the account has confirmed its email: the server
-  // would refuse every request.
-  const userId =
-    s.status === "authenticated" && s.user?.emailVerified ? s.user.id : null
+  const userId = s.status === "authenticated" ? (s.user?.id ?? null) : null
   if (!userId || userId === startedFor) {
     if (!userId) startedFor = null
     return

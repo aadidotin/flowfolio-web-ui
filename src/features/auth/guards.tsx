@@ -36,20 +36,8 @@ export function RequireAuth() {
   return <Outlet />
 }
 
-/**
- * Inside RequireAuth: an account that hasn't confirmed its email only gets
- * the code screen, then continues where it was going.
- */
-export function RequireVerified() {
-  const verified = useAuthStore((s) => s.user?.emailVerified ?? true)
-  const location = useLocation()
-  if (verified) return <Outlet />
-  const here = location.pathname + location.search
-  const next = here === "/" ? "" : `?next=${encodeURIComponent(here)}`
-  return <Navigate to={`/verify-email${next}`} replace />
-}
-
-/** Wraps /login and /register: signed-in users go straight to the app. */
+/** Wraps /login, /register and the sign-up code screen: signed-in users go
+ * straight to the app. */
 export function RedirectIfAuthenticated() {
   const status = useAuthStore((s) => s.status)
   const [params] = useSearchParams()
