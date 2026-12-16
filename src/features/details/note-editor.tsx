@@ -260,7 +260,7 @@ function Toolbar({ editor }: { editor: Editor }) {
   return (
     // Only the note being edited shows its toolbar (focus stays inside the
     // card while using it, since buttons don't take focus).
-    <div className="sticky top-0 z-10 -mx-1 mb-1 hidden flex-col bg-card/95 backdrop-blur group-focus-within/note:flex">
+    <div className="sticky top-0 z-10 -mx-1 mb-1 hidden flex-col bg-card/85 backdrop-blur-md group-focus-within/note:flex">
       <div
         role="toolbar"
         aria-label="Formatting"

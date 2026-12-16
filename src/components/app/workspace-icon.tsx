@@ -4,10 +4,10 @@ import { ink, tint } from "@/domain/colors"
 import type { ColorToken } from "@/domain/types"
 
 const SIZES = {
-  xs: "size-5 text-[11px] rounded-[5px]",
-  sm: "size-6 text-xs rounded-md",
-  md: "size-8 text-base rounded-lg",
-  lg: "size-11 text-2xl rounded-xl",
+  xs: "size-5 text-[11px] rounded-[3px]",
+  sm: "size-6 text-xs rounded-[4px]",
+  md: "size-8 text-base rounded-[5px]",
+  lg: "size-11 text-2xl rounded-[7px]",
 }
 
 export function WorkspaceIcon({

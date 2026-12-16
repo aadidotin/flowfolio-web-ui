@@ -12,9 +12,9 @@ import { request } from "@/lib/api/client"
 import { ApiError } from "@/lib/api/errors"
 import type { TokenResponse } from "@/lib/api/types"
 
-const REFRESH_TOKEN_KEY = "lattice:refresh-token"
+const REFRESH_TOKEN_KEY = "flowfolio:refresh-token"
 /** Shared by refresh and sign-out, in every tab. */
-const LOCK_NAME = "lattice:auth"
+const LOCK_NAME = "flowfolio:auth"
 /** Refresh this long before the access token expires. */
 const EARLY_REFRESH_MS = 30_000
 

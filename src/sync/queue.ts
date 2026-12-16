@@ -474,7 +474,7 @@ function changed() {
 
 // ---- Persistence (per user and tab) ---------------------------------------
 
-const PREFIX = "lattice:sync-queue:"
+const PREFIX = "flowfolio:sync-queue:"
 
 function save() {
   if (!storageKey) return
@@ -513,7 +513,7 @@ export async function startQueue(userId: string) {
     const key = localStorage.key(i)
     if (!key?.startsWith(userPrefix)) continue
     const owner = key.slice(userPrefix.length)
-    if (key !== storageKey && held.has(`lattice:tab:${owner}`)) continue
+    if (key !== storageKey && held.has(`flowfolio:tab:${owner}`)) continue
     try {
       const saved = JSON.parse(localStorage.getItem(key)!) as {
         ops: Op[]

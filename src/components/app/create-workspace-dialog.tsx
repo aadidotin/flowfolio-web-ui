@@ -47,7 +47,7 @@ export function IconColorPicker({
         <button
           type="button"
           aria-label="Change icon and color"
-          className="rounded-xl transition-transform hover:scale-105 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          className="rounded-[7px] transition-transform hover:scale-105 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
         >
           <WorkspaceIcon icon={icon} color={color} size="lg" />
         </button>

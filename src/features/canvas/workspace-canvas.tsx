@@ -439,17 +439,19 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
                   : minimapNeutral
               }
               ariaLabel="Minimap"
-              className="m-3! overflow-hidden rounded-lg border shadow-sm max-sm:hidden!"
+              className="glass m-3! overflow-hidden rounded-xl max-sm:hidden!"
             />
           )}
         </ReactFlow>
         {topics.length === 0 && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
-            <div className="pointer-events-auto max-w-xs rounded-xl border bg-card p-6 text-center shadow-sm">
-              <div className="mx-auto mb-3 flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <div className="glass corner-marks pointer-events-auto max-w-xs rounded-xl p-6 text-center">
+              <div className="mx-auto mb-3 flex size-10 items-center justify-center rounded-[5px] bg-ink text-primary">
                 <NetworkIcon className="size-5" />
               </div>
-              <h2 className="text-sm font-medium">This map is empty</h2>
+              <h2 className="font-display text-base font-semibold tracking-wide uppercase">
+                This map is empty
+              </h2>
               {editable ? (
                 <>
                   <p className="mt-1 text-sm text-muted-foreground">
@@ -486,7 +488,7 @@ function ConnectBanner({ onCancel }: { onCancel: () => void }) {
     <Panel position="top-center" className="mt-3!">
       <div
         role="status"
-        className="flex animate-in items-center gap-2 rounded-full border bg-background py-1 pr-1 pl-3 text-sm shadow-md fade-in-0 slide-in-from-top-2"
+        className="glass flex animate-in items-center gap-2 rounded-full py-1 pr-1 pl-3 text-sm fade-in-0 slide-in-from-top-2"
       >
         <Link2Icon className="size-4 text-primary" />
         <span>
@@ -559,9 +561,12 @@ function CanvasTips({ editable }: { editable: boolean }) {
       <div
         role="note"
         aria-label="Map tips"
-        className="w-72 animate-in rounded-xl border bg-background/95 p-3.5 text-xs shadow-md backdrop-blur fade-in-0 slide-in-from-top-2"
+        className="glass w-72 animate-in rounded-xl p-3.5 text-xs fade-in-0 slide-in-from-top-2"
       >
-        <p className="text-sm font-medium">Getting around the map</p>
+        <p className="label-mono flex items-center gap-2 text-[11px] text-foreground">
+          <span aria-hidden className="size-1.5 bg-primary" />
+          Getting around the map
+        </p>
         <ul className="mt-2.5 flex flex-col gap-2">
           {tips.map(([keys, v]) => (
             <li

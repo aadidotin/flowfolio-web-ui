@@ -157,13 +157,13 @@ export const RelationshipEdge = memo(function RelationshipEdge(
               : "Edit connection"
           }
           className={cn(
-            "nodrag nopan pointer-events-auto absolute cursor-pointer rounded-full border bg-background text-[11px] leading-4 whitespace-nowrap text-muted-foreground shadow-xs transition-[opacity,border-color,color] hover:border-foreground/30 hover:text-foreground",
+            "nodrag nopan pointer-events-auto absolute cursor-pointer rounded-[3px] border bg-background font-mono text-[10px] leading-4 tracking-wide whitespace-nowrap text-muted-foreground uppercase shadow-xs transition-[opacity,border-color,color] hover:border-foreground/30 hover:text-foreground",
             data.label
               ? "px-2 py-0.5"
               : "size-2.5 p-0 opacity-0 hover:opacity-100",
             dimmed && !active && "opacity-25",
             (active || emphasized) && "border-foreground/20 text-foreground",
-            active && "border-primary/50 ring-2 ring-primary/20",
+            active && "border-primary text-primary ring-2 ring-primary/20",
             !data.label && active && "opacity-100"
           )}
           style={{

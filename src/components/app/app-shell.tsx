@@ -64,16 +64,26 @@ export function Page({
 }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4 md:px-6">
+      <header className="flex h-13 shrink-0 items-center gap-2 border-b px-4 md:px-6">
         <MobileMenuButton />
-        <h1 className="truncate text-sm font-medium">{title}</h1>
+        <h1 className="label-mono flex min-w-0 items-center gap-2 text-[11px] text-foreground">
+          <span aria-hidden className="size-1.5 shrink-0 bg-primary" />
+          <span className="truncate">{title}</span>
+        </h1>
         <div className="ml-auto flex items-center gap-2">{actions}</div>
       </header>
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-6xl px-4 py-6 md:px-8 md:py-8">
-          {description && (
-            <p className="mb-6 text-sm text-muted-foreground">{description}</p>
-          )}
+          <div className="mb-8 border-b pb-6">
+            <h2 className="font-display text-3xl leading-none font-bold tracking-[0.02em] uppercase md:text-4xl">
+              {title}
+            </h2>
+            {description && (
+              <p className="mt-3 max-w-2xl text-sm text-muted-foreground">
+                {description}
+              </p>
+            )}
+          </div>
           {children}
         </div>
       </div>

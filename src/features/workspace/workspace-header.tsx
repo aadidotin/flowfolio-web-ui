@@ -94,7 +94,7 @@ export function ViewModeSwitcher({
     <div
       role="tablist"
       aria-label="View mode"
-      className="inline-flex gap-0.5 rounded-lg bg-muted p-0.5"
+      className="inline-flex gap-0.5 rounded-md border bg-card/60 p-0.5"
     >
       {VIEW_MODES.map(({ value: v, label, icon: Icon }) => (
         <button
@@ -103,8 +103,9 @@ export function ViewModeSwitcher({
           aria-selected={value === v}
           onClick={() => onChange(v)}
           className={cn(
-            "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
-            value === v && "bg-background text-foreground shadow-xs"
+            "inline-flex h-7 items-center gap-1.5 rounded-[4px] px-2.5 font-mono text-[10.5px] font-medium tracking-[0.08em] text-muted-foreground uppercase transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+            value === v &&
+              "bg-ink text-ink-foreground hover:text-ink-foreground"
           )}
         >
           <Icon className="size-3.5" />
@@ -134,7 +135,7 @@ export function WorkspaceHeader({
   const editable = useCanEdit(workspace.id)
 
   return (
-    <header className="flex shrink-0 items-center gap-2 border-b bg-background px-3 py-2 md:px-4">
+    <header className="flex min-h-13 shrink-0 items-center gap-2 border-b bg-background px-3 py-2 md:px-4">
       <MobileMenuButton />
 
       <div className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -159,7 +160,7 @@ export function WorkspaceHeader({
         <div className="flex min-w-0 flex-1 flex-col">
           <nav
             aria-label="Breadcrumb"
-            className="hidden min-w-0 items-center gap-1 text-xs text-muted-foreground sm:flex"
+            className="label-mono hidden min-w-0 items-center gap-1 text-muted-foreground sm:flex"
           >
             <Link
               to={
@@ -184,7 +185,7 @@ export function WorkspaceHeader({
           </nav>
           <div className="flex min-w-0 items-center gap-1.5">
             {!editable ? (
-              <h1 className="min-w-0 truncate text-sm font-semibold sm:max-w-[40%] sm:shrink-0">
+              <h1 className="min-w-0 truncate text-[15px] font-semibold tracking-tight sm:max-w-[40%] sm:shrink-0">
                 {workspace.name || "Untitled workspace"}
               </h1>
             ) : (
@@ -199,7 +200,7 @@ export function WorkspaceHeader({
                     name: name || "Untitled workspace",
                   })
                 }
-                className="min-w-0 truncate text-sm font-semibold sm:max-w-[40%] sm:shrink-0"
+                className="min-w-0 truncate text-[15px] font-semibold tracking-tight sm:max-w-[40%] sm:shrink-0"
               />
             )}
             <button
@@ -298,7 +299,7 @@ export function WorkspaceHeader({
         </WorkspaceActionsMenu>
         <DetailsToggle />
         {!editable && (
-          <span className="hidden rounded-md border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground sm:inline">
+          <span className="label-mono hidden rounded-[3px] border border-primary/40 bg-primary/10 px-2 py-0.5 text-primary sm:inline">
             View only
           </span>
         )}
@@ -320,7 +321,8 @@ function DetailsToggle() {
       onClick={() => setOpen(!open)}
       className={cn(
         "text-muted-foreground",
-        open && "bg-muted text-foreground"
+        open &&
+          "bg-ink text-ink-foreground hover:bg-ink/90 hover:text-ink-foreground"
       )}
     >
       <PanelRightIcon />

@@ -81,7 +81,11 @@ function SidebarTooltip({
 }
 
 const itemClass =
-  "group/item flex h-8 items-center gap-2.5 rounded-md px-2 text-sm text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
+  "group/item relative flex h-8 items-center gap-2.5 rounded-[4px] px-2 text-sm text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none"
+
+/** Primary navigation reads as mono caps, like an instrument panel. */
+const navItemClass =
+  "font-mono text-[11px] font-medium tracking-[0.08em] uppercase"
 
 export function AppSidebar() {
   const isMobile = useIsMobile()
@@ -119,7 +123,7 @@ export function AppSidebar() {
         {/* Brand */}
         <div
           className={cn(
-            "flex h-12 items-center gap-2 px-3",
+            "flex h-13 shrink-0 items-center gap-2 border-b border-sidebar-border px-3",
             collapsed && "justify-center px-0"
           )}
         >
@@ -129,11 +133,11 @@ export function AppSidebar() {
               onClick={closeOnMobile}
               className="flex min-w-0 flex-1 items-center gap-2"
             >
-              <span className="flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground">
-                <WaypointsIcon className="size-3.5" />
+              <span className="flex size-6 items-center justify-center rounded-[6px] border-2 border-primary text-primary">
+                <WaypointsIcon className="size-3.5" strokeWidth={2.5} />
               </span>
-              <span className="truncate text-sm font-semibold tracking-tight">
-                Lattice
+              <span className="truncate font-display text-[15px] font-bold tracking-[0.06em] uppercase">
+                Flowfolio
               </span>
             </NavLink>
           )}
@@ -155,14 +159,14 @@ export function AppSidebar() {
         {/* Primary actions */}
         <div
           className={cn(
-            "flex flex-col gap-1 px-2 pb-2",
-            collapsed && "items-center"
+            "flex flex-col gap-2 px-3 pt-3 pb-3",
+            collapsed && "items-center px-2"
           )}
         >
           <SidebarTooltip label="New workspace" enabled={collapsed}>
             <Button
-              size={collapsed ? "icon-sm" : "sm"}
-              className={cn(!collapsed && "w-full justify-start")}
+              size={collapsed ? "icon" : "lg"}
+              className={cn(!collapsed && "w-full justify-start px-3")}
               onClick={() => {
                 closeOnMobile()
                 openCreate()
@@ -181,14 +185,16 @@ export function AppSidebar() {
               }}
               className={cn(
                 itemClass,
-                collapsed ? "size-8 justify-center px-0" : "w-full"
+                collapsed
+                  ? "size-8 justify-center px-0"
+                  : "h-8 w-full border border-sidebar-border bg-card/50 font-mono text-xs text-muted-foreground dark:bg-white/[0.03]"
               )}
               aria-label="Search"
             >
-              <SearchIcon className="size-4 shrink-0" />
+              <SearchIcon className="size-3.5 shrink-0" />
               {!collapsed && (
                 <>
-                  <span className="flex-1 text-left">Search</span>
+                  <span className="flex-1 text-left">Search…</span>
                   <Kbd>{MOD_KEY} K</Kbd>
                 </>
               )}
@@ -198,7 +204,7 @@ export function AppSidebar() {
 
         <nav
           className={cn(
-            "flex flex-col gap-0.5 px-2",
+            "flex flex-col gap-0.5 border-t border-sidebar-border px-2 pt-2",
             collapsed && "items-center"
           )}
         >
@@ -209,6 +215,7 @@ export function AppSidebar() {
                 end={end}
                 collapsed={collapsed}
                 onClick={closeOnMobile}
+                className={navItemClass}
               >
                 <Icon className="size-4 shrink-0" />
                 {!collapsed && <span className="truncate">{label}</span>}
@@ -240,7 +247,7 @@ export function AppSidebar() {
         {/* Footer */}
         <div
           className={cn(
-            "flex flex-col gap-0.5 border-t p-2",
+            "flex flex-col gap-0.5 border-t border-sidebar-border p-2",
             collapsed && "items-center"
           )}
         >
@@ -249,6 +256,7 @@ export function AppSidebar() {
               to="/settings"
               collapsed={collapsed}
               onClick={closeOnMobile}
+              className={navItemClass}
             >
               <SettingsIcon className="size-4 shrink-0" />
               {!collapsed && "Settings"}
@@ -291,7 +299,8 @@ function SidebarLink({
       className={cn(
         itemClass,
         collapsed && "size-8 justify-center px-0",
-        isActive && "bg-sidebar-accent font-medium text-sidebar-foreground",
+        isActive &&
+          "bg-sidebar-accent font-medium text-sidebar-foreground shadow-[inset_2px_0_0_var(--primary)] [&>svg:first-child]:text-primary",
         className
       )}
       {...props}
@@ -314,11 +323,14 @@ function WorkspaceSection({
 }) {
   return (
     <section aria-label={title}>
-      <h2 className="mb-1 px-2 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+      <h2 className="label-mono mb-1.5 flex items-center gap-2 px-2 text-muted-foreground">
+        <span aria-hidden className="size-1.5 bg-primary" />
         {title}
       </h2>
       {items.length === 0 ? (
-        <p className="px-2 text-xs text-muted-foreground/80">{empty}</p>
+        <p className="px-2 text-xs leading-relaxed text-muted-foreground/80">
+          {empty}
+        </p>
       ) : (
         <ul className="flex flex-col gap-0.5">
           {items.map((w) => (
@@ -393,7 +405,7 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
               online ? "ring-emerald-500" : "ring-red-500"
             )}
           >
-            <AvatarFallback className="bg-primary/15 text-[10px] font-medium text-primary">
+            <AvatarFallback className="bg-ink font-mono text-[10px] font-semibold text-ink-foreground">
               {user.initials}
             </AvatarFallback>
           </Avatar>
@@ -403,7 +415,7 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
                 <span className="block truncate text-sm font-medium text-sidebar-foreground">
                   {user.fullName}
                 </span>
-                <span className="block truncate text-[11px] text-muted-foreground">
+                <span className="block truncate font-mono text-[10.5px] text-muted-foreground">
                   {user.email}
                 </span>
               </span>

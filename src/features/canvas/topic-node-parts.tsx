@@ -173,7 +173,7 @@ export function QuickActions({
     <div
       role="toolbar"
       aria-label={`Actions for ${topic.title}`}
-      className="flex animate-in items-center gap-0.5 rounded-lg border bg-background p-0.5 shadow-md fade-in-0 zoom-in-95"
+      className="glass flex animate-in items-center gap-0.5 rounded-lg p-0.5 fade-in-0 zoom-in-95"
     >
       <ActionButton
         label="Add subtopic"
@@ -264,7 +264,7 @@ export function DetailsEditor({
       ref={rootRef}
       role="dialog"
       aria-label={`Edit ${topic.title}`}
-      className="nodrag nopan nowheel flex w-72 animate-in flex-col gap-3 rounded-xl border bg-popover p-3 text-popover-foreground shadow-lg fade-in-0 zoom-in-95"
+      className="nodrag nopan nowheel glass flex w-72 animate-in flex-col gap-3 rounded-xl p-3 text-popover-foreground fade-in-0 zoom-in-95"
       onKeyDown={(e) => {
         e.stopPropagation()
         if (e.key === "Escape") close()

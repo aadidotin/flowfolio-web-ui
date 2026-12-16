@@ -62,7 +62,7 @@ export function SettingsPage() {
       <div className="mx-auto flex max-w-2xl flex-col gap-8">
         <section>
           <h2 className="text-sm font-medium text-muted-foreground">Profile</h2>
-          <div className="mt-3 flex items-center gap-3 rounded-xl border bg-card p-4">
+          <div className="mt-3 flex items-center gap-3 rounded-md border bg-card/70 p-4">
             <Avatar className="size-10">
               <AvatarFallback className="bg-primary/15 font-medium text-primary">
                 {user.initials}

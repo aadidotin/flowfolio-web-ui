@@ -502,7 +502,7 @@ function ImageItem({ item, onOpen }: { item: Attachment; onOpen: () => void }) {
       </figcaption>
       <RemoveButton
         item={item}
-        className="absolute top-1 right-1 bg-background/90 opacity-0 shadow-xs group-hover/item:opacity-100 focus-visible:opacity-100"
+        className="glass absolute top-1 right-1 opacity-0 shadow-xs group-hover/item:opacity-100 focus-visible:opacity-100"
       />
     </figure>
   )
@@ -583,7 +583,7 @@ function AddForm({
         submit()
       }}
       onKeyDown={(e) => e.key === "Escape" && onDone()}
-      className="flex flex-col gap-2.5 rounded-xl border bg-muted/30 p-3"
+      className="flex flex-col gap-2.5 rounded-md border bg-muted/30 p-3"
     >
       <div
         role="radiogroup"

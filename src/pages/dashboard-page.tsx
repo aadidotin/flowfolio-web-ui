@@ -48,8 +48,11 @@ function Section({
 }) {
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <h2 className="text-sm font-medium">{title}</h2>
+      <div className="flex h-8 items-center justify-between border-b pb-2">
+        <h2 className="label-mono flex items-center gap-2 text-[11px] text-foreground">
+          <span aria-hidden className="size-1.5 bg-primary" />
+          {title}
+        </h2>
         {action}
       </div>
       {children}
@@ -78,26 +81,39 @@ export function DashboardPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4 md:hidden">
+      <header className="flex h-13 shrink-0 items-center gap-2 border-b px-4 md:hidden">
         <MobileMenuButton />
-        <span className="text-sm font-medium">Dashboard</span>
+        <span className="label-mono text-[11px]">Dashboard</span>
       </header>
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-4 py-8 md:px-8 md:py-12">
           {/* Welcome */}
-          <div className="flex flex-col gap-5">
+          <div className="corner-marks flex flex-col gap-6 border-b pb-8">
             <div>
-              <h1 className="text-2xl font-semibold tracking-tight">
-                {greeting()}, {user.firstName}
+              <p className="label-mono mb-3 text-muted-foreground">
+                {new Date().toLocaleDateString(undefined, {
+                  weekday: "long",
+                  month: "short",
+                  day: "numeric",
+                })}
+              </p>
+              <h1 className="font-display text-4xl leading-[0.95] font-bold tracking-[0.01em] uppercase sm:text-5xl lg:text-6xl">
+                {greeting()},
+                <br />
+                <span className="text-primary">{user.firstName}</span>
               </h1>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Think visually. Organize hierarchically. Connect freely.
+              <p className="label-mono mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
+                <span>Think visually</span>
+                <span aria-hidden className="size-1 bg-primary" />
+                <span>Organize hierarchically</span>
+                <span aria-hidden className="size-1 bg-primary" />
+                <span>Connect freely</span>
               </p>
             </div>
             <div className="flex flex-col gap-2 sm:flex-row">
               <button
                 onClick={() => setCommandOpen(true)}
-                className="flex h-10 flex-1 items-center gap-2.5 rounded-lg border bg-card px-3 text-sm text-muted-foreground shadow-xs transition-colors hover:border-foreground/15 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:max-w-md"
+                className="flex h-10 flex-1 items-center gap-2.5 rounded-[4px] border border-foreground/15 bg-card/70 px-3 font-mono text-xs text-muted-foreground transition-colors hover:border-foreground/35 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:max-w-md"
               >
                 <SearchIcon className="size-4" />
                 <span className="flex-1 text-left">
@@ -138,7 +154,7 @@ export function DashboardPage() {
                   <div
                     key={i}
                     aria-hidden
-                    className="h-52 animate-pulse rounded-xl border bg-muted/50"
+                    className="h-52 animate-pulse rounded-md border bg-muted/50"
                   />
                 ))}
               </div>
@@ -167,11 +183,11 @@ export function DashboardPage() {
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-2">
             <Section title="Starred">
               {starred.length === 0 ? (
-                <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
+                <p className="rounded-[2px] border border-dashed border-foreground/20 px-4 py-6 text-center text-sm text-muted-foreground">
                   Star workspaces to keep them close at hand.
                 </p>
               ) : (
-                <ul className="divide-y rounded-lg border bg-card">
+                <ul className="divide-y rounded-md border bg-card/70">
                   {starred.slice(0, 5).map((w) => (
                     <li key={w.id}>
                       <Link
@@ -193,18 +209,18 @@ export function DashboardPage() {
 
             <Section title="Recently modified topics">
               {recentTopics.length === 0 ? (
-                <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
+                <p className="rounded-[2px] border border-dashed border-foreground/20 px-4 py-6 text-center text-sm text-muted-foreground">
                   Topics you edit will show up here.
                 </p>
               ) : (
-                <ul className="divide-y rounded-lg border bg-card">
+                <ul className="divide-y rounded-md border bg-card/70">
                   {recentTopics.map(({ topic, workspace }) => (
                     <li key={topic.id}>
                       <Link
                         to={`/w/${workspace.id}?topic=${topic.id}`}
                         className="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
                       >
-                        <span className="flex size-6 items-center justify-center rounded-md bg-muted text-xs">
+                        <span className="flex size-6 items-center justify-center rounded-[4px] border bg-background text-xs">
                           {topic.icon ?? (
                             <FileTextIcon className="size-3.5 text-muted-foreground" />
                           )}
@@ -217,7 +233,7 @@ export function DashboardPage() {
                             {workspace.name}
                           </span>
                         </span>
-                        <span className="shrink-0 text-xs text-muted-foreground">
+                        <span className="label-mono shrink-0 text-muted-foreground">
                           {timeAgo(topic.updatedAt, now)}
                         </span>
                       </Link>
@@ -274,7 +290,7 @@ function Onboarding({ onDismiss }: { onDismiss: () => void }) {
     },
   ]
   return (
-    <div className="relative rounded-xl border bg-gradient-to-br from-primary/[0.06] to-transparent p-5">
+    <div className="relative rounded-md border bg-card/60 p-5">
       <Button
         variant="ghost"
         size="icon-xs"
@@ -284,16 +300,22 @@ function Onboarding({ onDismiss }: { onDismiss: () => void }) {
       >
         <XIcon />
       </Button>
-      <h2 className="text-sm font-medium">Getting started</h2>
+      <h2 className="label-mono flex items-center gap-2 text-[11px]">
+        <span aria-hidden className="size-1.5 bg-primary" />
+        Getting started
+      </h2>
       <ol className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
         {steps.map(({ icon: Icon, title, text }, i) => (
           <li key={title} className="flex gap-3">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-background text-muted-foreground">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-[4px] bg-ink text-ink-foreground">
               <Icon className="size-4" />
             </span>
             <span>
-              <span className="block text-sm font-medium">
-                {i + 1}. {title}
+              <span className="block text-sm font-semibold">
+                <span className="mr-1.5 font-mono text-xs text-primary">
+                  0{i + 1}
+                </span>
+                {title}
               </span>
               <span className="block text-xs text-muted-foreground">
                 {text}

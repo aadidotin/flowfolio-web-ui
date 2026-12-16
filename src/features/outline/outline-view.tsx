@@ -410,7 +410,7 @@ export function OutlineView({
         useCanvasStore.getState().clearSelection()
       }
     >
-      <div className="sticky top-0 z-10 -mx-2 mb-2 flex items-center gap-2 bg-background/90 px-2 py-2 backdrop-blur">
+      <div className="sticky top-0 z-10 -mx-2 mb-2 flex items-center gap-2 bg-background/80 px-2 py-2 backdrop-blur-md">
         <div className="relative min-w-0 flex-1">
           <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <input
@@ -429,7 +429,7 @@ export function OutlineView({
             }}
             placeholder="Filter topics, descriptions and tags"
             aria-label="Filter outline"
-            className="h-8 w-full rounded-lg border bg-background pr-16 pl-8 text-sm outline-none placeholder:text-muted-foreground/70 focus-visible:ring-2 focus-visible:ring-ring/40"
+            className="h-8 w-full rounded-[4px] border bg-card/70 pr-16 pl-8 font-mono text-xs outline-none placeholder:text-muted-foreground/70 focus-visible:ring-2 focus-visible:ring-ring/40"
           />
           {q && (
             <span className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-1 text-xs text-muted-foreground">
@@ -543,19 +543,19 @@ export function OutlineView({
       )}
 
       {!editable ? (
-        <p className="mt-6 text-xs text-muted-foreground">
-          <kbd className="font-sans">↑↓</kbd> move ·{" "}
-          <kbd className="font-sans">←→</kbd> collapse/expand
+        <p className="mt-6 font-mono text-[10.5px] text-muted-foreground">
+          <kbd className="text-foreground">↑↓</kbd> move ·{" "}
+          <kbd className="text-foreground">←→</kbd> collapse/expand
         </p>
       ) : (
-        <p className="mt-6 text-xs text-muted-foreground">
-          <kbd className="font-sans">↑↓</kbd> move ·{" "}
-          <kbd className="font-sans">←→</kbd> collapse/expand ·{" "}
-          <kbd className="font-sans">Enter</kbd> sibling ·{" "}
-          <kbd className="font-sans">Tab</kbd> subtopic ·{" "}
-          <kbd className="font-sans">F2</kbd> rename ·{" "}
-          <kbd className="font-sans">Alt+arrows</kbd> reorder &amp; indent ·
-          drag rows to rearrange
+        <p className="mt-6 font-mono text-[10.5px] text-muted-foreground">
+          <kbd className="text-foreground">↑↓</kbd> move ·{" "}
+          <kbd className="text-foreground">←→</kbd> collapse/expand ·{" "}
+          <kbd className="text-foreground">Enter</kbd> sibling ·{" "}
+          <kbd className="text-foreground">Tab</kbd> subtopic ·{" "}
+          <kbd className="text-foreground">F2</kbd> rename ·{" "}
+          <kbd className="text-foreground">Alt+arrows</kbd> reorder &amp; indent
+          · drag rows to rearrange
         </p>
       )}
     </div>
@@ -669,10 +669,11 @@ function OutlineRow({
         onMenuOpenChange(true)
       }}
       className={cn(
-        "group/row relative flex h-8 cursor-default items-center gap-1.5 rounded-md pr-1 text-sm outline-none select-none",
-        "hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring/40",
-        selected && "bg-primary/8 hover:bg-primary/12",
-        active && "bg-primary/10",
+        "group/row relative flex h-8 cursor-default items-center gap-1.5 rounded-[4px] pr-1 text-sm outline-none select-none",
+        "hover:bg-foreground/[0.05] focus-visible:ring-2 focus-visible:ring-ring/40",
+        selected &&
+          "bg-primary/10 shadow-[inset_2px_0_0_var(--primary)] hover:bg-primary/14",
+        active && "bg-primary/12",
         dragging && "opacity-40",
         flashing && "topic-flash",
         dropZone === "inside" && "bg-primary/15 ring-2 ring-primary/40"
@@ -754,7 +755,8 @@ function OutlineRow({
         <span
           className={cn(
             "min-w-0 truncate",
-            depth === 0 && "font-medium",
+            depth === 0 &&
+              "font-display text-[13px] font-semibold tracking-[0.04em] uppercase",
             !t.title && "text-muted-foreground italic"
           )}
         >
@@ -770,11 +772,11 @@ function OutlineRow({
       <span className="flex-1" />
 
       {!editing && (
-        <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+        <span className="flex shrink-0 items-center gap-1.5 font-mono text-[10.5px] text-muted-foreground">
           {rowTags.map((tag) => (
             <span
               key={tag.id}
-              className="hidden rounded px-1 text-[10px] leading-4 font-medium sm:inline"
+              className="hidden rounded-[3px] px-1 font-mono text-[10px] leading-4 font-medium tracking-wide uppercase sm:inline"
               style={chipStyle(tag.color)}
             >
               <Highlight text={tag.name} query={query} />
@@ -800,7 +802,7 @@ function OutlineRow({
           )}
           {hasChildren && !expanded && (
             <span
-              className="rounded-full bg-muted px-1.5 text-[10px] leading-4 tabular-nums"
+              className="rounded-[3px] bg-muted px-1 font-mono text-[10px] leading-4 tabular-nums"
               title="Hidden subtopics"
             >
               +{row.childCount}

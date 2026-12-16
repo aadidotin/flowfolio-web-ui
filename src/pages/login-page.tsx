@@ -113,7 +113,7 @@ export function LoginPage() {
       description="Welcome back. Sign in to open your workspaces."
       footer={
         <>
-          New to Lattice?{" "}
+          New to Flowfolio?{" "}
           <Link
             to={registerHref}
             className="font-medium text-foreground underline-offset-4 hover:underline"

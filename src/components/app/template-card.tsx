@@ -17,10 +17,10 @@ export function TemplateCard({
   return (
     <button
       onClick={() => openCreate(template.id)}
-      className="group/tpl flex flex-col overflow-hidden rounded-xl border bg-card text-left transition-[border-color,box-shadow] hover:border-foreground/15 hover:shadow-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+      className="group/tpl flex flex-col overflow-hidden rounded-md border bg-card/80 text-left transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-foreground/30 hover:shadow-[0_14px_30px_-14px_color-mix(in_oklab,black_35%,transparent)] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
     >
       {showPreview && (
-        <div className="dot-grid h-28 w-full border-b bg-muted/40 px-4 py-3 text-foreground">
+        <div className="ink-grid m-2 mb-0 h-28 rounded-[3px] px-4 py-3">
           <WorkspacePreview topics={template.preview} color={template.color} />
         </div>
       )}
@@ -28,13 +28,13 @@ export function TemplateCard({
         <WorkspaceIcon icon={template.icon} color={template.color} size="md" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1">
-            <h3 className="truncate text-sm font-medium">{template.name}</h3>
-            <ArrowRightIcon className="size-3.5 shrink-0 -translate-x-1 text-muted-foreground opacity-0 transition-all group-hover/tpl:translate-x-0 group-hover/tpl:opacity-100" />
+            <h3 className="truncate text-sm font-semibold">{template.name}</h3>
+            <ArrowRightIcon className="size-3.5 shrink-0 -translate-x-1 text-primary opacity-0 transition-all group-hover/tpl:translate-x-0 group-hover/tpl:opacity-100" />
           </div>
           <p className="line-clamp-2 text-xs text-muted-foreground">
             {template.description}
           </p>
-          <p className="mt-2 text-[11px] text-muted-foreground/80">
+          <p className="label-mono mt-2 text-muted-foreground">
             {template.category} · {template.topicCount} topics ·{" "}
             {template.relationshipCount} connections
           </p>

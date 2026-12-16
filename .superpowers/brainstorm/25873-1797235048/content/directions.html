@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Flowfolio — design directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&family=Tektur:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Inter,system-ui,sans-serif;background:#f4f4f2;color:#1a1a1a;padding:32px 40px 80px}
+  .intro{max-width:1100px;margin:0 auto 28px}
+  .intro h2{font-size:26px;font-weight:700;letter-spacing:-.02em}
+  .intro p{color:#555;margin-top:6px;font-size:15px;line-height:1.5}
+  .option{max-width:1100px;margin:0 auto 36px;border-radius:16px;border:2px solid transparent;padding:14px;cursor:pointer;transition:border-color .15s,background .15s}
+  .option:hover{background:#ebebe8}
+  .option.selected{border-color:#ff5a0a;background:#fff3ec}
+  .opt-head{display:flex;align-items:baseline;gap:12px;margin:2px 4px 12px}
+  .opt-letter{font:700 13px "JetBrains Mono";background:#1a1a1a;color:#fff;padding:3px 8px;border-radius:6px}
+  .opt-head h3{font-size:19px;font-weight:700}
+  .opt-head span{color:#666;font-size:14px}
+  .frame{height:560px;border-radius:12px;overflow:hidden;display:flex;position:relative;box-shadow:0 10px 40px rgba(0,0,0,.12)}
+  .notes{display:flex;gap:28px;margin:12px 6px 0;font-size:13.5px;color:#444;line-height:1.5}
+  .notes div{flex:1}
+  .notes b{display:block;color:#111;margin-bottom:2px}
+
+  /* ================= A: BLUEPRINT ================= */
+  .A{background:#e3e3e0;font-family:"Space Grotesk";color:#141414}
+  .A .side{width:210px;border-right:1px solid #c6c6c2;display:flex;flex-direction:column}
+  .A .brand{height:52px;border-bottom:1px solid #c6c6c2;display:flex;align-items:center;gap:9px;padding:0 16px;font:700 15px Tektur;letter-spacing:.04em}
+  .A .logo{width:22px;height:22px;border:2px solid #ff5a0a;border-radius:6px;display:grid;place-items:center}
+  .A .logo i{width:6px;height:6px;background:#ff5a0a;display:block}
+  .A .newbtn{margin:14px 14px 8px;background:#ff5a0a;color:#fff;font:600 11px "JetBrains Mono";letter-spacing:.08em;text-transform:uppercase;padding:10px 12px;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+  .A .search{margin:0 14px 10px;border:1px solid #c6c6c2;padding:8px 10px;font:12px "JetBrains Mono";color:#777;display:flex;justify-content:space-between;background:#ececea}
+  .A .nav a{display:flex;align-items:center;gap:10px;padding:8px 16px;font:500 11.5px "JetBrains Mono";text-transform:uppercase;letter-spacing:.06em;color:#555}
+  .A .nav a.on{color:#141414;background:#d6d6d2;box-shadow:inset 3px 0 #ff5a0a}
+  .A .nav a .sq{width:6px;height:6px;background:#9a9a95}
+  .A .nav a.on .sq{background:#ff5a0a}
+  .A .lbl{font:500 10px "JetBrains Mono";letter-spacing:.12em;color:#8a8a85;text-transform:uppercase;padding:16px 16px 6px}
+  .A .main{flex:1;display:flex;flex-direction:column;position:relative}
+  .A .top{height:52px;border-bottom:1px solid #c6c6c2;display:flex;align-items:center;padding:0 22px;font:500 11px "JetBrains Mono";letter-spacing:.1em;color:#777;gap:18px}
+  .A .top .r{margin-left:auto;display:flex;gap:8px}
+  .A .hero{border-bottom:1px solid #c6c6c2;padding:22px 22px 16px;position:relative}
+  .A .hero h1{font:800 44px/1 Tektur;letter-spacing:.02em;text-transform:uppercase}
+  .A .hero p{font:12px "JetBrains Mono";color:#666;margin-top:10px;letter-spacing:.06em;text-transform:uppercase;display:flex;gap:10px;align-items:center}
+  .A .mk{position:absolute;width:8px;height:8px;background:#ff5a0a}
+  .A .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;border-bottom:1px solid #c6c6c2}
+  .A .wcard{border-right:1px solid #c6c6c2;padding:14px 16px;position:relative}
+  .A .wcard:last-child{border-right:0}
+  .A .wprev{height:92px;background:#1a1a1a;position:relative;margin-bottom:10px;background-image:radial-gradient(#3a3a3a 1px,transparent 1px);background-size:10px 10px}
+  .A .wprev .n{position:absolute;background:#ececea;height:12px;width:44px}
+  .A .wprev .n.o{background:#ff5a0a}
+  .A .wcard h4{font-weight:600;font-size:15px}
+  .A .wcard small{font:11px "JetBrains Mono";color:#777;text-transform:uppercase;letter-spacing:.06em}
+  .A .crop{position:absolute;width:10px;height:10px;border-color:#141414;border-style:solid}
+  .A .canvas{flex:1;position:relative;background-image:radial-gradient(#bdbdb8 1px,transparent 1px);background-size:16px 16px}
+  .A .node{position:absolute;background:#f4f4f2;border:1px solid #bdbdb8;padding:9px 12px;font-size:13px;font-weight:500;box-shadow:0 1px 0 #fff inset}
+  .A .node small{display:block;font:10px "JetBrains Mono";color:#888;text-transform:uppercase;letter-spacing:.08em;margin-top:2px}
+  .A .node.root{background:#141414;color:#fff;border-color:#141414}
+  .A .node.root small{color:#ff8a4a}
+  .A .node.sel{outline:2px solid #ff5a0a;outline-offset:3px}
+  .A .glasstool{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:4px;padding:6px;background:rgba(245,245,243,.55);backdrop-filter:blur(14px) saturate(1.4);border:1px solid rgba(255,255,255,.8);box-shadow:0 8px 24px rgba(0,0,0,.12),inset 0 1px 0 rgba(255,255,255,.9);border-radius:12px}
+  .A .glasstool i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font:500 12px "JetBrains Mono";color:#333;font-style:normal}
+  .A .glasstool i.on{background:#ff5a0a;color:#fff}
+  .A .panel{position:absolute;right:12px;top:12px;bottom:12px;width:220px;background:rgba(240,240,238,.55);backdrop-filter:blur(18px) saturate(1.4);border:1px solid rgba(255,255,255,.75);box-shadow:0 12px 32px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.9);border-radius:14px;padding:14px}
+  .A .panel .t{font:500 10px "JetBrains Mono";letter-spacing:.12em;color:#888;text-transform:uppercase}
+  .A .panel h5{font-size:17px;font-weight:600;margin:6px 0 10px}
+  .A .panel .tabs{display:flex;gap:2px;font:500 10px "JetBrains Mono";text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px}
+  .A .panel .tabs span{padding:5px 7px;border-radius:6px;color:#666}
+  .A .panel .tabs span.on{background:#141414;color:#fff}
+  .A .line{height:7px;background:rgba(0,0,0,.09);margin:7px 0;border-radius:2px}
+
+  /* ================= B: LIQUID GLASS ================= */
+  .B{font-family:Inter,-apple-system,system-ui;color:#1b1b22;background:
+     radial-gradient(40% 55% at 12% 20%,#ffc9a8 0%,transparent 70%),
+     radial-gradient(45% 60% at 85% 15%,#c9d4ff 0%,transparent 70%),
+     radial-gradient(50% 60% at 60% 95%,#ffd9ec 0%,transparent 70%),
+     radial-gradient(35% 45% at 35% 70%,#c8f1e6 0%,transparent 70%),#f3f1f6;padding:12px;gap:12px}
+  .B .glass{background:rgba(255,255,255,.42);backdrop-filter:blur(22px) saturate(1.8);border:1px solid rgba(255,255,255,.7);box-shadow:0 10px 30px rgba(60,40,90,.10),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.3)}
+  .B .side{width:200px;border-radius:24px;padding:14px 10px;display:flex;flex-direction:column;gap:4px}
+  .B .brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:15px;padding:4px 8px 12px}
+  .B .logo{width:26px;height:26px;border-radius:9px;background:linear-gradient(140deg,#ff8a3d,#ff4d1a);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 10px rgba(255,90,20,.35)}
+  .B .newbtn{border-radius:999px;padding:9px 14px;font-weight:600;font-size:13px;color:#fff;background:linear-gradient(180deg,#ff7a33,#ff5410);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 6px 16px rgba(255,90,20,.35);margin-bottom:4px}
+  .B .search{border-radius:999px;padding:8px 12px;font-size:13px;color:#777;display:flex;justify-content:space-between;background:rgba(255,255,255,.5);border:1px solid rgba(255,255,255,.8)}
+  .B .nav a{display:flex;align-items:center;gap:10px;padding:8px 10px;font-size:13px;color:#4a4a55;border-radius:12px}
+  .B .nav a.on{background:rgba(255,255,255,.75);color:#111;font-weight:600;box-shadow:0 2px 8px rgba(60,40,90,.08),inset 0 1px 0 #fff}
+  .B .nav a .dot{width:16px;height:16px;border-radius:5px;background:rgba(0,0,0,.12)}
+  .B .nav a.on .dot{background:linear-gradient(140deg,#ff8a3d,#ff4d1a)}
+  .B .lbl{font-size:11px;font-weight:600;color:#8a8794;padding:12px 10px 4px}
+  .B .main{flex:1;display:flex;flex-direction:column;gap:12px;min-width:0}
+  .B .hero{border-radius:24px;padding:20px 24px;display:flex;align-items:center;gap:16px}
+  .B .hero h1{font-size:30px;font-weight:700;letter-spacing:-.03em}
+  .B .hero p{color:#6a6875;font-size:13.5px;margin-top:3px}
+  .B .hero .r{margin-left:auto;display:flex;gap:8px}
+  .B .pill{border-radius:999px;padding:8px 14px;font-size:13px;font-weight:500;background:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.9);box-shadow:inset 0 1px 0 #fff}
+  .B .row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+  .B .wcard{border-radius:20px;padding:10px}
+  .B .wprev{height:82px;border-radius:14px;background:rgba(255,255,255,.5);position:relative;margin-bottom:8px;box-shadow:inset 0 1px 3px rgba(0,0,0,.06)}
+  .B .wprev .n{position:absolute;height:12px;width:40px;border-radius:6px;background:rgba(255,255,255,.95);box-shadow:0 2px 6px rgba(0,0,0,.08)}
+  .B .wprev .n.o{background:linear-gradient(180deg,#ff8a3d,#ff5410)}
+  .B .wcard h4{font-size:14px;font-weight:600;padding:0 4px}
+  .B .wcard small{font-size:11.5px;color:#7a7785;padding:0 4px}
+  .B .canvas{flex:1;border-radius:24px;position:relative;overflow:hidden}
+  .B .node{position:absolute;border-radius:16px;padding:9px 14px;font-size:13px;font-weight:500;background:rgba(255,255,255,.62);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.9);box-shadow:0 8px 20px rgba(60,40,90,.12),inset 0 1px 0 #fff}
+  .B .node small{display:block;font-size:11px;color:#7a7785;font-weight:400}
+  .B .node.root{background:linear-gradient(180deg,#ff7a33,#ff5410);color:#fff;border-color:rgba(255,255,255,.5);box-shadow:0 12px 28px rgba(255,90,20,.35),inset 0 1px 0 rgba(255,255,255,.6)}
+  .B .node.root small{color:rgba(255,255,255,.8)}
+  .B .node.sel{box-shadow:0 0 0 3px rgba(255,90,20,.35),0 8px 20px rgba(60,40,90,.12),inset 0 1px 0 #fff}
+  .B .tool{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:4px;padding:5px;border-radius:999px}
+  .B .tool i{width:30px;height:30px;border-radius:999px;display:grid;place-items:center;font-size:12px;font-style:normal;color:#333}
+  .B .tool i.on{background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.1)}
+
+  /* ================= C: IMMERSIVE DARK ================= */
+  .C{background:#0c0d10;color:#ececec;font-family:"Space Grotesk";
+     background-image:linear-gradient(#1a1c21 1px,transparent 1px),linear-gradient(90deg,#1a1c21 1px,transparent 1px);background-size:56px 56px}
+  .C::before{content:"";position:absolute;inset:0;background:radial-gradient(50% 60% at 65% 70%,rgba(255,90,20,.18),transparent 70%),radial-gradient(40% 50% at 15% 10%,rgba(120,140,255,.10),transparent 70%);pointer-events:none}
+  .C .dglass{background:rgba(255,255,255,.05);backdrop-filter:blur(18px) saturate(1.5);border:1px solid rgba(255,255,255,.10);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 20px 40px rgba(0,0,0,.4)}
+  .C .side{width:204px;margin:12px 0 12px 12px;border-radius:18px;display:flex;flex-direction:column;padding:12px 10px;position:relative}
+  .C .brand{font:700 15px Tektur;letter-spacing:.05em;display:flex;align-items:center;gap:9px;padding:4px 6px 14px}
+  .C .logo{width:22px;height:22px;border-radius:6px;border:2px solid #ff5a0a;box-shadow:0 0 12px rgba(255,90,20,.6);display:grid;place-items:center}
+  .C .logo i{width:6px;height:6px;background:#ff5a0a}
+  .C .newbtn{background:#ff5a0a;color:#fff;font:600 11px "JetBrains Mono";letter-spacing:.08em;text-transform:uppercase;padding:10px 12px;border-radius:10px;box-shadow:0 0 0 1px rgba(255,255,255,.15) inset,0 8px 24px rgba(255,90,20,.45);margin-bottom:8px}
+  .C .search{border-radius:10px;padding:8px 10px;font:12px "JetBrains Mono";color:#888;display:flex;justify-content:space-between;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);margin-bottom:8px}
+  .C .nav a{display:flex;align-items:center;gap:10px;padding:8px 8px;font:500 11.5px "JetBrains Mono";text-transform:uppercase;letter-spacing:.06em;color:#8b8d94;border-radius:8px}
+  .C .nav a.on{color:#fff;background:rgba(255,255,255,.07)}
+  .C .nav a .sq{width:6px;height:6px;background:#3d4048}
+  .C .nav a.on .sq{background:#ff5a0a;box-shadow:0 0 8px #ff5a0a}
+  .C .lbl{font:500 10px "JetBrains Mono";letter-spacing:.12em;color:#5f626a;text-transform:uppercase;padding:14px 8px 6px}
+  .C .main{flex:1;padding:12px;display:flex;flex-direction:column;gap:12px;position:relative;min-width:0}
+  .C .hero{padding:4px 6px}
+  .C .hero h1{font:800 40px/1 Tektur;text-transform:uppercase;letter-spacing:.02em;background:linear-gradient(180deg,#fff,#8b8d94);-webkit-background-clip:text;color:transparent}
+  .C .hero p{font:12px "JetBrains Mono";color:#7b7e86;margin-top:8px;letter-spacing:.06em;text-transform:uppercase}
+  .C .row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+  .C .wcard{border-radius:16px;padding:10px;transform:perspective(800px) rotateX(6deg);transform-origin:bottom}
+  .C .wprev{height:74px;border-radius:10px;background:#07080a;position:relative;margin-bottom:8px;border:1px solid rgba(255,255,255,.06);background-image:radial-gradient(#22252b 1px,transparent 1px);background-size:9px 9px}
+  .C .wprev .n{position:absolute;height:11px;width:40px;border-radius:3px;background:#2a2d34;border:1px solid #3a3e46}
+  .C .wprev .n.o{background:#ff5a0a;border-color:#ff8a4a;box-shadow:0 0 10px rgba(255,90,20,.6)}
+  .C .wcard h4{font-size:14px;font-weight:600}
+  .C .wcard small{font:10.5px "JetBrains Mono";color:#7b7e86;text-transform:uppercase;letter-spacing:.06em}
+  .C .canvas{flex:1;border-radius:18px;position:relative;overflow:hidden;perspective:900px}
+  .C .plane{position:absolute;inset:-40px 0 0 0;transform:rotateX(14deg);transform-origin:50% 100%}
+  .C .node{position:absolute;border-radius:12px;padding:9px 13px;font-size:13px;font-weight:500;background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.03));backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 14px 30px rgba(0,0,0,.55)}
+  .C .node small{display:block;font:10px "JetBrains Mono";color:#7b7e86;text-transform:uppercase;letter-spacing:.08em;margin-top:2px}
+  .C .node.root{background:linear-gradient(180deg,#ff7a33,#e8460a);border-color:#ffa070;box-shadow:0 0 0 1px rgba(255,255,255,.2) inset,0 0 40px rgba(255,90,20,.55),0 18px 40px rgba(0,0,0,.6)}
+  .C .node.root small{color:#ffe0cc}
+  .C .node.sel{border-color:#ff5a0a;box-shadow:0 0 0 1px #ff5a0a,0 0 22px rgba(255,90,20,.45),0 14px 30px rgba(0,0,0,.55)}
+  .C .tool{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:4px;padding:5px;border-radius:12px}
+  .C .tool i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font:500 12px "JetBrains Mono";font-style:normal;color:#aaa}
+  .C .tool i.on{background:#ff5a0a;color:#fff;box-shadow:0 0 14px rgba(255,90,20,.6)}
+  .C .panel{position:absolute;right:12px;top:12px;bottom:12px;width:210px;border-radius:16px;padding:14px}
+  .C .panel .t{font:500 10px "JetBrains Mono";letter-spacing:.12em;color:#7b7e86;text-transform:uppercase}
+  .C .panel h5{font-size:17px;font-weight:600;margin:6px 0 10px}
+  .C .line{height:7px;background:rgba(255,255,255,.08);margin:7px 0;border-radius:2px}
+
+  svg.edges{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+</style>
+</head>
+<body>
+<div class="intro">
+  <h2>Three ways to blend your two references</h2>
+  <p>Each one shows the same thing: the sidebar, the dashboard's top area, and a piece of a workspace canvas with a topic selected. Click the one closest to what you want. It doesn't have to be perfect. Tell me in the terminal what you'd take from the others.</p>
+</div>
+
+<!-- ============ A ============ -->
+<div class="option" data-choice="a-blueprint" onclick="toggleSelect(this)">
+  <div class="opt-head"><span class="opt-letter">A</span><h3>Blueprint + glass overlays</h3><span>Your reference leads: grid lines, mono type, orange markers. Glass only on things that float over the canvas.</span></div>
+  <div class="frame A">
+    <div class="side">
+      <div class="brand"><span class="logo"><i></i></span>FLOWFOLIO</div>
+      <div class="newbtn">+ New workspace</div>
+      <div class="search"><span>Search…</span><span>⌘K</span></div>
+      <div class="nav">
+        <a class="on"><span class="sq"></span>Dashboard</a>
+        <a><span class="sq"></span>My workspaces</a>
+        <a><span class="sq"></span>Shared with me</a>
+        <a><span class="sq"></span>Starred</a>
+        <a><span class="sq"></span>Templates</a>
+        <a><span class="sq"></span>Archived</a>
+      </div>
+      <div class="lbl">Recent</div>
+      <div class="nav"><a><span class="sq" style="background:#ff5a0a"></span>Product strategy</a><a><span class="sq"></span>Research notes</a></div>
+    </div>
+    <div class="main">
+      <div class="top"><span>DASHBOARD</span><span>/</span><span>WORKSPACES · 12</span><span class="r"><span style="width:28px;height:28px;border:1px solid #c6c6c2;display:grid;place-items:center">☾</span></span></div>
+      <div class="hero">
+        <span class="mk" style="left:-4px;top:-4px"></span><span class="mk" style="right:-4px;top:-4px"></span>
+        <h1>Good afternoon</h1>
+        <p><span style="width:8px;height:8px;background:#ff5a0a;display:inline-block"></span>Think visually · Organize · Connect</p>
+      </div>
+      <div class="grid3">
+        <div class="wcard"><div class="wprev"><span class="n o" style="left:44%;top:14px"></span><span class="n" style="left:14%;top:52px"></span><span class="n" style="left:58%;top:52px"></span></div><h4>Product strategy</h4><small>Edited 2h ago · 14 topics</small></div>
+        <div class="wcard"><div class="wprev"><span class="n o" style="left:20%;top:38px"></span><span class="n" style="left:60%;top:16px"></span><span class="n" style="left:60%;top:60px"></span></div><h4>Research notes</h4><small>Edited yesterday · 31 topics</small></div>
+        <div class="wcard"><div class="wprev"><span class="n o" style="left:40%;top:38px"></span><span class="n" style="left:8%;top:14px"></span><span class="n" style="left:72%;top:62px"></span></div><h4>Q1 launch</h4><small>Edited 3d ago · 8 topics</small></div>
+      </div>
+      <div class="canvas">
+        <svg class="edges"><path d="M175 50 C 175 85, 70 85, 70 120" stroke="#9a9a95" fill="none" stroke-width="1.5"/><path d="M175 50 C 175 85, 225 85, 225 120" stroke="#ff5a0a" fill="none" stroke-width="2"/><path d="M175 50 C 175 85, 390 85, 390 120" stroke="#9a9a95" fill="none" stroke-width="1.5"/></svg>
+        <div class="node root" style="left:110px;top:16px">Product strategy<small>Root · 3 subtopics</small></div>
+        <div class="node" style="left:20px;top:120px">Pricing<small>2 notes</small></div>
+        <div class="node sel" style="left:170px;top:120px">Onboarding<small>4 notes · 1 file</small></div>
+        <div class="node" style="left:335px;top:120px">Competitors<small>1 note</small></div>
+        <div class="glasstool"><i class="on">↖</i><i>✋</i><i>+</i><i>⤳</i><i>⊞</i></div>
+        <div class="panel"><div class="t">Topic</div><h5>Onboarding</h5><div class="tabs"><span class="on">Overview</span><span>Notes</span><span>Files</span></div><div class="line" style="width:90%"></div><div class="line" style="width:70%"></div><div class="line" style="width:80%"></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="notes"><div><b>Feels like</b>A technical instrument or a blueprint. Sharp and structured, and it reads well when there's a lot of content.</div><div><b>Glass</b>Only on the floating toolbar and the details panel, so the canvas still shows through behind them.</div><div><b>Watch out</b>Uppercase mono labels everywhere can get tiring. I'd keep them to labels and metadata.</div></div>
+</div>
+
+<!-- ============ B ============ -->
+<div class="option" data-choice="b-liquid" onclick="toggleSelect(this)">
+  <div class="opt-head"><span class="opt-letter">B</span><h3>Liquid Glass first</h3><span>Soft, light and rounded. Everything floats as frosted glass over a gentle color wash. Orange is the accent.</span></div>
+  <div class="frame B">
+    <div class="side glass">
+      <div class="brand"><span class="logo"></span>Flowfolio</div>
+      <div class="newbtn">+ New workspace</div>
+      <div class="search"><span>Search</span><span>⌘K</span></div>
+      <div class="nav">
+        <a class="on"><span class="dot"></span>Dashboard</a>
+        <a><span class="dot"></span>My workspaces</a>
+        <a><span class="dot"></span>Shared with me</a>
+        <a><span class="dot"></span>Starred</a>
+        <a><span class="dot"></span>Templates</a>
+        <a><span class="dot"></span>Archived</a>
+      </div>
+      <div class="lbl">Recent</div>
+      <div class="nav"><a><span class="dot" style="background:#ffb38a"></span>Product strategy</a><a><span class="dot" style="background:#b9c6ff"></span>Research notes</a></div>
+    </div>
+    <div class="main">
+      <div class="hero glass"><div><h1>Good afternoon</h1><p>Think visually. Organize hierarchically. Connect freely.</p></div><div class="r"><span class="pill">View all</span><span class="pill">☾</span></div></div>
+      <div class="row">
+        <div class="wcard glass"><div class="wprev"><span class="n o" style="left:42%;top:12px"></span><span class="n" style="left:14%;top:50px"></span><span class="n" style="left:62%;top:50px"></span></div><h4>Product strategy</h4><small>Edited 2h ago · 14 topics</small></div>
+        <div class="wcard glass"><div class="wprev"><span class="n o" style="left:16%;top:34px"></span><span class="n" style="left:60%;top:12px"></span><span class="n" style="left:60%;top:56px"></span></div><h4>Research notes</h4><small>Edited yesterday · 31 topics</small></div>
+        <div class="wcard glass"><div class="wprev"><span class="n o" style="left:40%;top:34px"></span><span class="n" style="left:8%;top:10px"></span><span class="n" style="left:72%;top:58px"></span></div><h4>Q1 launch</h4><small>Edited 3d ago · 8 topics</small></div>
+      </div>
+      <div class="canvas glass">
+        <svg class="edges"><path d="M230 52 C 230 90, 100 90, 100 125" stroke="rgba(80,70,110,.35)" fill="none" stroke-width="2"/><path d="M230 52 C 230 90, 290 90, 290 125" stroke="#ff6a20" fill="none" stroke-width="2.5"/><path d="M230 52 C 230 90, 480 90, 480 125" stroke="rgba(80,70,110,.35)" fill="none" stroke-width="2"/></svg>
+        <div class="node root" style="left:160px;top:14px">Product strategy<small>3 subtopics</small></div>
+        <div class="node" style="left:50px;top:125px">Pricing<small>2 notes</small></div>
+        <div class="node sel" style="left:230px;top:125px">Onboarding<small>4 notes · 1 file</small></div>
+        <div class="node" style="left:420px;top:125px">Competitors<small>1 note</small></div>
+        <div class="tool glass"><i class="on">↖</i><i>✋</i><i>+</i><i>⤳</i><i>⊞</i></div>
+      </div>
+    </div>
+  </div>
+  <div class="notes"><div><b>Feels like</b>Calm, friendly and premium, closest to recent Apple apps.</div><div><b>Depth</b>Comes from layers of glass, soft shadows and the bright line along the top edge of each panel. No hard grid lines.</div><div><b>Watch out</b>Glass on top of glass can cost some contrast and speed on big canvases. I'd turn the blur down on topic cards when the map gets large.</div></div>
+</div>
+
+<!-- ============ C ============ -->
+<div class="option" data-choice="c-immersive" onclick="toggleSelect(this)">
+  <div class="opt-head"><span class="opt-letter">C</span><h3>Immersive dark blend</h3><span>Both references at once: the reference's grid, mono type and orange, plus dark glass panels and a canvas tilted in 3D with glowing topics.</span></div>
+  <div class="frame C">
+    <div class="side dglass">
+      <div class="brand"><span class="logo"><i></i></span>FLOWFOLIO</div>
+      <div class="newbtn">+ New workspace</div>
+      <div class="search"><span>Search…</span><span>⌘K</span></div>
+      <div class="nav">
+        <a class="on"><span class="sq"></span>Dashboard</a>
+        <a><span class="sq"></span>My workspaces</a>
+        <a><span class="sq"></span>Shared with me</a>
+        <a><span class="sq"></span>Starred</a>
+        <a><span class="sq"></span>Templates</a>
+        <a><span class="sq"></span>Archived</a>
+      </div>
+      <div class="lbl">Recent</div>
+      <div class="nav"><a><span class="sq" style="background:#ff5a0a"></span>Product strategy</a><a><span class="sq"></span>Research notes</a></div>
+    </div>
+    <div class="main">
+      <div class="hero"><h1>Good afternoon</h1><p>▪ Think visually · Organize · Connect</p></div>
+      <div class="row">
+        <div class="wcard dglass"><div class="wprev"><span class="n o" style="left:42%;top:10px"></span><span class="n" style="left:14%;top:46px"></span><span class="n" style="left:62%;top:46px"></span></div><h4>Product strategy</h4><small>2h ago · 14 topics</small></div>
+        <div class="wcard dglass"><div class="wprev"><span class="n o" style="left:16%;top:30px"></span><span class="n" style="left:60%;top:10px"></span><span class="n" style="left:60%;top:50px"></span></div><h4>Research notes</h4><small>Yesterday · 31 topics</small></div>
+        <div class="wcard dglass"><div class="wprev"><span class="n o" style="left:40%;top:30px"></span><span class="n" style="left:8%;top:8px"></span><span class="n" style="left:72%;top:52px"></span></div><h4>Q1 launch</h4><small>3d ago · 8 topics</small></div>
+      </div>
+      <div class="canvas dglass">
+        <div class="plane">
+          <svg class="edges"><path d="M200 92 C 200 130, 80 130, 80 168" stroke="#3a3e46" fill="none" stroke-width="1.5"/><path d="M200 92 C 200 130, 250 130, 250 168" stroke="#ff5a0a" fill="none" stroke-width="2" style="filter:drop-shadow(0 0 4px #ff5a0a)"/><path d="M200 92 C 200 130, 420 130, 420 168" stroke="#3a3e46" fill="none" stroke-width="1.5"/></svg>
+          <div class="node root" style="left:130px;top:52px">Product strategy<small>Root · 3 subtopics</small></div>
+          <div class="node" style="left:30px;top:168px">Pricing<small>2 notes</small></div>
+          <div class="node sel" style="left:195px;top:168px">Onboarding<small>4 notes · 1 file</small></div>
+          <div class="node" style="left:365px;top:168px">Competitors<small>1 note</small></div>
+        </div>
+        <div class="tool dglass"><i class="on">↖</i><i>✋</i><i>+</i><i>⤳</i><i>⊞</i></div>
+        <div class="panel dglass"><div class="t">Topic</div><h5>Onboarding</h5><div class="line" style="width:90%"></div><div class="line" style="width:70%"></div><div class="line" style="width:80%"></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="notes"><div><b>Feels like</b>A sci-fi command center. Moody and dramatic, the most "3D and immersive" of the three.</div><div><b>3D</b>A slight tilt on cards and the canvas, glowing orange on what's active, and dark glass with a light top edge.</div><div><b>Watch out</b>Dark-first means a light theme gets harder to make feel the same. Tilting the real canvas also makes dragging less precise, so I'd keep the tilt for previews only.</div></div>
+</div>
+</body>
+</html>

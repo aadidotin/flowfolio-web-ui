@@ -524,8 +524,8 @@ import { request } from "@/lib/api/client"
 import { ApiError } from "@/lib/api/errors"
 import type { TokenResponse } from "@/lib/api/types"
 
-const REFRESH_TOKEN_KEY = "lattice:refresh-token"
-const LOCK_NAME = "lattice:auth" // shared by refresh and sign-out, in every tab
+const REFRESH_TOKEN_KEY = "flowfolio:refresh-token"
+const LOCK_NAME = "flowfolio:auth" // shared by refresh and sign-out, in every tab
 const EARLY_REFRESH_MS = 30_000 // refresh 30 s before the access token expires
 
 let accessToken: string | null = null
@@ -962,7 +962,7 @@ async function onSubmit({ email, password, fullName }: Fields) {
 ```
 
 After sign-up, go to the dashboard (`/`), which shows the sample workspaces. The existing
-onboarding checklist (`onboardingDismissed` in `lattice:ui`) still applies.
+onboarding checklist (`onboardingDismissed` in `flowfolio:ui`) still applies.
 
 ---
 
@@ -1033,10 +1033,10 @@ async function handleSignOut() {
 
 | Key | Holds | Cleared |
 |---|---|---|
-| `lattice:refresh-token` | the refresh token | on every sign-out, and when the session expires |
-| `lattice:sync-queue:<userId>` | changes not yet sent (Part 2) | after an explicit sign-out (once sent). **Kept** when the session expires, so the same user's changes are sent after signing in again; discarded if a different user signs in. |
-| `lattice:ui` | theme, sidebar, tips and similar preferences | kept: preferences belong to the browser, not the account. Remove its per-workspace `viewports` and `viewModes` (viewports move to the server in Part 2; view modes refer to another user's workspace IDs) |
-| `lattice:knowledge` | **legacy**: the prototype's content | delete once at start-up (`localStorage.removeItem("lattice:knowledge")`); Part 2 removes the store's `persist` |
+| `flowfolio:refresh-token` | the refresh token | on every sign-out, and when the session expires |
+| `flowfolio:sync-queue:<userId>` | changes not yet sent (Part 2) | after an explicit sign-out (once sent). **Kept** when the session expires, so the same user's changes are sent after signing in again; discarded if a different user signs in. |
+| `flowfolio:ui` | theme, sidebar, tips and similar preferences | kept: preferences belong to the browser, not the account. Remove its per-workspace `viewports` and `viewModes` (viewports move to the server in Part 2; view modes refer to another user's workspace IDs) |
+| `flowfolio:knowledge` | **legacy**: the prototype's content | delete once at start-up (`localStorage.removeItem("flowfolio:knowledge")`); Part 2 removes the store's `persist` |
 
 Access tokens and workspace content are never written to storage.
 
@@ -1064,7 +1064,7 @@ import { endSession, onSignOut } from "./session"
 import { retryBootstrap, useAuthStore } from "./auth-store"
 
 type Message = { type: "signed-out" } | { type: "signed-in"; userId: string }
-const channel = new BroadcastChannel("lattice:auth")
+const channel = new BroadcastChannel("flowfolio:auth")
 
 export function broadcastSignedIn(userId: string) {
   channel.postMessage({ type: "signed-in", userId } satisfies Message)
@@ -1154,7 +1154,7 @@ export function formatWait(seconds: number) {
 | `beforeSignOut(hook)` | sending the change queue before an explicit sign-out (throw if it can't) |
 | `onSignOut(hook)` | clearing the knowledge store, history, selection and caches |
 | `sessionSignal()` (inside `request`) | dropping the previous user's responses |
-| `useAuthStore.getState().user.id` | tagging the change queue (`lattice:sync-queue:<userId>`) |
+| `useAuthStore.getState().user.id` | tagging the change queue (`flowfolio:sync-queue:<userId>`) |
 
 ---
 
@@ -1184,7 +1184,7 @@ expected: this part changes only who the user is, not where their data lives.
 | 5 | Reload the page while signed in | Still signed in (brief spinner) |
 | 6 | Backend `ACCESS_TOKEN_EXPIRE_MINUTES=1`, use the app for 3+ min | No sign-outs; the network tab shows one `/auth/refresh` about every minute |
 | 7 | Two tabs, both idle past the access-token expiry, then use both at once | Both keep working; one `/auth/refresh` per expiry per tab, **never** a `401` from refresh |
-| 8 | Sign out in tab A | Tab B goes to `/login` within a moment; `lattice:refresh-token` is gone |
+| 8 | Sign out in tab A | Tab B goes to `/login` within a moment; `flowfolio:refresh-token` is gone |
 | 9 | Stop the backend, reload | "Can't reach the server" with Retry; starting the backend and pressing Retry signs you in again |
 | 10 | Revoke the session in the database (`UPDATE auth_sessions SET revoked_at = now()`) and click around | `/login` with "Your session expired" |
 | 11 | Edit the name in settings | Updates everywhere; an empty name is rejected |

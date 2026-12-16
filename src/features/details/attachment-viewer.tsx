@@ -245,7 +245,7 @@ function StepButton({
       variant="outline"
       aria-label={side === "left" ? "Previous attachment" : "Next attachment"}
       onClick={onClick}
-      className={`absolute top-1/2 -translate-y-1/2 rounded-full bg-background/90 shadow-md ${side === "left" ? "left-3" : "right-3"}`}
+      className={`glass absolute top-1/2 -translate-y-1/2 rounded-full ${side === "left" ? "left-3" : "right-3"}`}
     >
       <Icon />
     </Button>
@@ -402,7 +402,7 @@ function Message({
 }) {
   return (
     <div className="flex flex-col items-center gap-3 p-6 text-center">
-      <div className="flex size-12 items-center justify-center rounded-xl bg-background text-muted-foreground shadow-xs [&_svg]:size-6">
+      <div className="flex size-12 items-center justify-center rounded-[6px] bg-background text-muted-foreground shadow-xs [&_svg]:size-6">
         {icon}
       </div>
       <p className="text-sm font-medium">{title}</p>

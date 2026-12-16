@@ -66,9 +66,9 @@ export function DetailsPanel({ commands }: { commands: TopicCommands }) {
       aria-label="Topic details"
       data-shortcuts-off
       className={cn(
-        "flex min-h-0 animate-in flex-col border-l bg-card text-card-foreground duration-200 fade-in-0 slide-in-from-right-4",
-        "max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-30 max-md:w-full max-md:max-w-md max-md:shadow-2xl",
-        "md:relative md:w-(--panel-w) md:max-w-[60%] md:shrink-0"
+        "glass flex min-h-0 animate-in flex-col text-card-foreground duration-200 fade-in-0 slide-in-from-right-4",
+        "max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-30 max-md:w-full max-md:max-w-md max-md:rounded-l-xl max-md:shadow-2xl",
+        "md:relative md:my-2 md:mr-2 md:w-(--panel-w) md:max-w-[60%] md:shrink-0 md:rounded-xl"
       )}
       style={{ "--panel-w": `${width}px` } as React.CSSProperties}
     >
@@ -124,7 +124,7 @@ function PanelBody({
 
   return (
     <>
-      <header className="flex flex-col gap-2 border-b px-4 pt-3 pb-3">
+      <header className="flex flex-col gap-2 border-b border-foreground/10 px-4 pt-3 pb-3">
         <div className="flex items-center gap-1">
           <Breadcrumbs topic={topic} commands={commands} />
           <Tooltip>
@@ -209,7 +209,7 @@ function PanelBody({
 function Count({ n }: { n: number }) {
   if (!n) return null
   return (
-    <span className="rounded-full bg-muted-foreground/15 px-1.5 text-[10px] leading-4 tabular-nums">
+    <span className="rounded-[3px] bg-current/15 px-1 font-mono text-[10px] leading-4 tabular-nums">
       {n}
     </span>
   )
@@ -245,7 +245,7 @@ function Breadcrumbs({
   return (
     <nav
       aria-label="Topic path"
-      className="flex min-w-0 flex-1 items-center gap-0.5 text-xs text-muted-foreground"
+      className="label-mono flex min-w-0 flex-1 items-center gap-0.5 text-muted-foreground"
     >
       {list.length === 0 ? (
         <span>Top-level topic</span>
@@ -348,7 +348,7 @@ function IconPicker({
         <button
           type="button"
           aria-label={topic.icon ? `Change icon (${topic.icon})` : "Add icon"}
-          className="flex size-8 shrink-0 items-center justify-center rounded-lg border text-lg transition-colors hover:bg-muted"
+          className="flex size-8 shrink-0 items-center justify-center rounded-[5px] border bg-card/60 text-lg transition-colors hover:bg-muted"
           style={
             accent
               ? {

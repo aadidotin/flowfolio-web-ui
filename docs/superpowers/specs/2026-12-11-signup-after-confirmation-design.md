@@ -132,7 +132,7 @@ are updated to the new flow.
 
 - **Register page:** on `202`, keep `{ticket, email}` and the resend time
   from `resend_in` in
-  `sessionStorage` (`lattice:signup`) and go to `/verify-email` with the
+  `sessionStorage` (`flowfolio:signup`) and go to `/verify-email` with the
   page's `next` (and the invite's) carried over. No sign-in attempt.
 - **Code screen (`/verify-email`):** now a public page (inside
   `RedirectIfAuthenticated`). No ticket in this tab → go to `/register`.

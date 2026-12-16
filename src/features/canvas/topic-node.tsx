@@ -164,18 +164,20 @@ export const TopicNode = memo(function TopicNode({
         className={cn(
           // nokey: Shift+press on a card drags it (in a straight line)
           // instead of starting React Flow's Shift selection box.
-          "nokey group/topic relative rounded-xl border bg-card text-card-foreground shadow-xs transition-[box-shadow,border-color,transform] duration-150",
-          "hover:border-foreground/20 hover:shadow-md",
+          "nokey group/topic relative rounded-[5px] border bg-card text-card-foreground shadow-[inset_0_1px_0_var(--glass-highlight),0_1px_2px_color-mix(in_oklab,black_8%,transparent),0_8px_18px_-12px_color-mix(in_oklab,black_40%,transparent)] transition-[box-shadow,border-color,transform] duration-150",
+          "hover:-translate-y-px hover:border-foreground/30 hover:shadow-[inset_0_1px_0_var(--glass-highlight),0_2px_4px_color-mix(in_oklab,black_8%,transparent),0_16px_28px_-14px_color-mix(in_oklab,black_45%,transparent)]",
+          isRoot && "border-ink bg-ink text-ink-foreground hover:border-ink",
           selected &&
-            "border-primary/70 shadow-md ring-3 ring-primary/15 hover:border-primary/70",
-          isActive && "border-primary ring-4 ring-primary/25",
-          dragging && "scale-[1.02] shadow-lg",
+            "ring-2 ring-primary ring-offset-3 ring-offset-background",
+          isActive && "ring-[3px] ring-primary ring-offset-3",
+          dragging &&
+            "scale-[1.03] -rotate-[0.6deg] shadow-[0_24px_40px_-16px_color-mix(in_oklab,black_50%,transparent)]",
           isDropTarget &&
-            "border-primary bg-primary/5 ring-4 ring-primary/30 ring-offset-2 ring-offset-background",
+            "border-primary ring-2 ring-primary ring-offset-3 ring-offset-background",
           isConnectTarget &&
-            "cursor-crosshair hover:border-primary hover:ring-4 hover:ring-primary/25",
+            "cursor-crosshair hover:border-primary hover:ring-2 hover:ring-primary hover:ring-offset-3",
           connectingFromHere &&
-            "border-dashed border-primary ring-4 ring-primary/20",
+            "border-dashed border-primary ring-2 ring-primary/40 ring-offset-3",
           flashing && "topic-flash"
         )}
         style={{
@@ -184,15 +186,11 @@ export const TopicNode = memo(function TopicNode({
             outline: `2px solid ${memberColor(watcher.color)}`,
             outlineOffset: 2,
           }),
-          background:
-            isRoot && topic.color
-              ? `color-mix(in oklab, ${accent} 9%, var(--card))`
-              : undefined,
         }}
       >
         {watcher && (
           <span
-            className="pointer-events-none absolute -top-5 left-1 max-w-[80%] truncate rounded-t-md px-1.5 py-px text-[10px] leading-4 font-medium text-white"
+            className="pointer-events-none absolute -top-5 left-1 max-w-[80%] truncate rounded-t-[3px] px-1.5 py-px font-mono text-[10px] leading-4 font-medium text-white"
             style={{ background: memberColor(watcher.color) }}
           >
             {watcher.fullName}
@@ -247,7 +245,7 @@ export const TopicNode = memo(function TopicNode({
                 commands.createChild(id, d)
               }}
               className={cn(
-                "nodrag nopan absolute z-10 flex size-[18px] animate-in items-center justify-center rounded-full border border-primary/60 bg-background text-primary shadow-xs fade-in-0 zoom-in-75 hover:scale-110 hover:bg-primary hover:text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+                "nodrag nopan absolute z-10 flex size-[18px] animate-in items-center justify-center rounded-[4px] border border-primary bg-background text-primary shadow-xs fade-in-0 zoom-in-75 hover:scale-110 hover:bg-primary hover:text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
                 ADD_PLACE[d]
               )}
             >
@@ -266,10 +264,15 @@ export const TopicNode = memo(function TopicNode({
           isConnectableStart={false}
         />
 
-        {accent && !isRoot && (
+        {accent && (
           <span
             aria-hidden
-            className="absolute top-2.5 bottom-2.5 left-0 w-[3px] rounded-r-full"
+            className={cn(
+              "absolute",
+              isRoot
+                ? "inset-x-3 top-0 h-[3px]"
+                : "top-2.5 bottom-2.5 left-0 w-[3px]"
+            )}
             style={{ background: accent }}
           />
         )}
@@ -283,7 +286,7 @@ export const TopicNode = memo(function TopicNode({
           {topic.icon && (
             <span
               className={cn(
-                "flex shrink-0 items-center justify-center rounded-md leading-none",
+                "flex shrink-0 items-center justify-center rounded-[4px] leading-none",
                 isRoot ? "size-7 text-base" : "size-6 text-sm"
               )}
               style={{ background: tint(topic.color, isRoot ? 20 : 12) }}
@@ -308,12 +311,25 @@ export const TopicNode = memo(function TopicNode({
                 )}
               >
                 {topic.title || (
-                  <span className="text-muted-foreground">Untitled</span>
+                  <span
+                    className={
+                      isRoot
+                        ? "text-ink-foreground/50"
+                        : "text-muted-foreground"
+                    }
+                  >
+                    Untitled
+                  </span>
                 )}
               </div>
             )}
             {topic.description && (
-              <p className="mt-0.5 line-clamp-2 text-xs leading-4 text-muted-foreground">
+              <p
+                className={cn(
+                  "mt-0.5 line-clamp-2 text-xs leading-4",
+                  isRoot ? "text-ink-foreground/60" : "text-muted-foreground"
+                )}
+              >
                 {topic.description}
               </p>
             )}
@@ -325,7 +341,7 @@ export const TopicNode = memo(function TopicNode({
             {tags.slice(0, MAX_TAGS).map((tag) => (
               <span
                 key={tag.id}
-                className="max-w-24 truncate rounded px-1.5 py-px text-[11px] leading-4 font-medium"
+                className="max-w-24 truncate rounded-[3px] px-1.5 py-px font-mono text-[10px] leading-4 font-medium tracking-wide uppercase"
                 style={chipStyle(tag.color)}
               >
                 {tag.name}
@@ -333,7 +349,7 @@ export const TopicNode = memo(function TopicNode({
             ))}
             {tags.length > MAX_TAGS && (
               <span
-                className="text-[11px] text-muted-foreground"
+                className="font-mono text-[10px] opacity-60"
                 title={tags
                   .slice(MAX_TAGS)
                   .map((t) => t.name)
@@ -342,7 +358,7 @@ export const TopicNode = memo(function TopicNode({
                 +{tags.length - MAX_TAGS}
               </span>
             )}
-            <span className="ml-auto flex items-center gap-2 text-[11px] text-muted-foreground tabular-nums">
+            <span className="ml-auto flex items-center gap-2 font-mono text-[10.5px] tabular-nums opacity-60">
               {noteCount > 0 && (
                 <span
                   className="flex items-center gap-0.5"
@@ -393,7 +409,7 @@ export const TopicNode = memo(function TopicNode({
                 : "Collapse branch"
             }
             className={cn(
-              "nodrag nopan absolute top-1/2 -right-3 z-10 flex h-5 min-w-5 -translate-y-1/2 items-center justify-center gap-0.5 rounded-full border bg-background px-1 text-[10px] font-medium text-muted-foreground shadow-xs transition-[opacity,color,border-color] hover:border-foreground/30 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+              "nodrag nopan absolute top-1/2 -right-3 z-10 flex h-5 min-w-5 -translate-y-1/2 items-center justify-center gap-0.5 rounded-[4px] border bg-background px-1 font-mono text-[10px] font-medium text-muted-foreground shadow-xs transition-[opacity,color,border-color] hover:border-foreground/30 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
               topic.collapsed
                 ? "opacity-100"
                 : "opacity-0 group-hover/topic:opacity-100",
@@ -411,7 +427,7 @@ export const TopicNode = memo(function TopicNode({
           </button>
         )}
         {isDropTarget && (
-          <span className="pointer-events-none absolute -top-7 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-primary-foreground shadow-md">
+          <span className="pointer-events-none absolute -top-7 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-[3px] bg-primary px-2 py-0.5 font-mono text-[10.5px] font-medium tracking-wide whitespace-nowrap text-primary-foreground uppercase shadow-md">
             <CornerDownRightIcon className="size-3" /> Make subtopic
           </span>
         )}

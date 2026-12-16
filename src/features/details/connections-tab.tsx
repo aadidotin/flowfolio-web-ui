@@ -48,7 +48,7 @@ export function ConnectionsTab({
 
   if (rels.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-10 text-center">
+      <div className="flex flex-col items-center gap-3 rounded-[2px] border border-dashed border-foreground/20 px-6 py-10 text-center">
         <div className="flex size-10 items-center justify-center rounded-full bg-muted">
           <Link2Icon className="size-5 text-muted-foreground" />
         </div>

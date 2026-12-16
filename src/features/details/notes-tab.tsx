@@ -44,7 +44,7 @@ function NotesList({ topic }: { topic: Topic }) {
 
   if (notes.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-10 text-center">
+      <div className="flex flex-col items-center gap-3 rounded-[2px] border border-dashed border-foreground/20 px-6 py-10 text-center">
         <div className="flex size-10 items-center justify-center rounded-full bg-muted">
           <FileTextIcon className="size-5 text-muted-foreground" />
         </div>
@@ -139,7 +139,7 @@ function NoteCard({
   return (
     <article
       aria-label={note.title || "Untitled note"}
-      className="group/note rounded-xl border bg-card shadow-xs transition-shadow focus-within:shadow-sm focus-within:ring-2 focus-within:ring-ring/20"
+      className="group/note rounded-md border bg-card shadow-xs transition-[box-shadow,border-color] focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/15"
     >
       <header className="flex items-center gap-1 px-3 pt-2">
         <button

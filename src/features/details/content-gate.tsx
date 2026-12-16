@@ -19,7 +19,7 @@ export function ContentGate({
   if (status === "ready") return children
   if (status === "error")
     return (
-      <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-8 text-center">
+      <div className="flex flex-col items-center gap-3 rounded-[2px] border border-dashed border-foreground/20 px-6 py-8 text-center">
         <p className="text-sm text-muted-foreground">
           Couldn't load the {what}.
         </p>

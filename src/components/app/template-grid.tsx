@@ -34,7 +34,7 @@ export function TemplateGrid({
               key={i}
               aria-hidden
               className={cn(
-                "animate-pulse rounded-xl border bg-muted/50",
+                "animate-pulse rounded-md border bg-muted/50",
                 showPreview ? "h-56" : "h-24"
               )}
             />

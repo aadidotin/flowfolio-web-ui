@@ -350,7 +350,7 @@ function PaletteBody({ close }: { close: () => void }) {
                       allTags.byId[id] ? (
                         <span
                           key={id}
-                          className="shrink-0 rounded bg-muted px-1 text-[10px] text-muted-foreground"
+                          className="shrink-0 rounded-[3px] bg-muted px-1 font-mono text-[10px] text-muted-foreground uppercase"
                         >
                           <Mark text={allTags.byId[id].name} query={q} />
                         </span>
@@ -422,7 +422,7 @@ function PaletteBody({ close }: { close: () => void }) {
           </>
         )}
       </CommandList>
-      <div className="flex items-center gap-3 border-t px-3 py-1.5 text-[11px] text-muted-foreground">
+      <div className="flex items-center gap-3 border-t border-foreground/10 px-3 py-1.5 font-mono text-[10.5px] text-muted-foreground">
         <span>↑↓ navigate</span>
         <span>↵ open</span>
         <span>Esc close</span>

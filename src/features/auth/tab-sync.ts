@@ -7,7 +7,7 @@ import { endSession, onSignOut } from "./session"
 
 type Message = { type: "signed-out" } | { type: "signed-in"; userId: string }
 
-const channel = new BroadcastChannel("lattice:auth")
+const channel = new BroadcastChannel("flowfolio:auth")
 
 export function broadcastSignedIn(userId: string) {
   channel.postMessage({ type: "signed-in", userId } satisfies Message)

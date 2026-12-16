@@ -28,13 +28,13 @@ export function WorkspaceCard({ workspace }: { workspace: Workspace }) {
   const shared = isShared(workspace)
 
   return (
-    <div className="group/card relative flex flex-col overflow-hidden rounded-xl border bg-card transition-[border-color,box-shadow] hover:border-foreground/15 hover:shadow-sm">
+    <div className="group/card relative flex flex-col overflow-hidden rounded-md border bg-card/80 transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-foreground/30 hover:shadow-[0_14px_30px_-14px_color-mix(in_oklab,black_35%,transparent)]">
       <Link
         to={`/w/${workspace.id}`}
-        className="absolute inset-0 z-0 rounded-xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+        className="absolute inset-0 z-0 rounded-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
         aria-label={`Open ${workspace.name}`}
       />
-      <div className="dot-grid pointer-events-none h-28 border-b bg-muted/40 px-4 py-3 text-foreground">
+      <div className="ink-grid pointer-events-none relative m-2 mb-0 h-28 rounded-[3px] px-4 py-3">
         <WorkspacePreview topics={preview} color={workspace.color} />
       </div>
       <div className="pointer-events-none flex flex-1 flex-col gap-1.5 p-4">
@@ -45,13 +45,15 @@ export function WorkspaceCard({ workspace }: { workspace: Workspace }) {
             size="md"
           />
           <div className="min-w-0 flex-1">
-            <h3 className="truncate text-sm font-medium">{workspace.name}</h3>
+            <h3 className="truncate text-[15px] font-semibold tracking-tight">
+              {workspace.name}
+            </h3>
             <p className="line-clamp-2 min-h-8 text-xs leading-4 text-muted-foreground">
               {workspace.description || "No description"}
             </p>
           </div>
         </div>
-        <div className="mt-auto flex items-center gap-2 pt-2 text-xs text-muted-foreground">
+        <div className="label-mono mt-auto flex items-center gap-2 border-t border-dashed pt-2.5 text-muted-foreground">
           <span>
             {count} {count === 1 ? "topic" : "topics"}
           </span>
@@ -59,7 +61,7 @@ export function WorkspaceCard({ workspace }: { workspace: Workspace }) {
           <span>Edited {timeAgo(workspace.updatedAt, now)}</span>
         </div>
         {shared ? (
-          <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+          <div className="label-mono flex min-w-0 items-center gap-1.5 text-muted-foreground">
             <SharedMark className="size-3" />
             <span className="truncate">
               Shared by {workspace.owner?.fullName ?? "someone"}
@@ -67,14 +69,14 @@ export function WorkspaceCard({ workspace }: { workspace: Workspace }) {
           </div>
         ) : (
           workspace.memberCount > 1 && (
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <div className="label-mono flex items-center gap-1.5 text-muted-foreground">
               <UsersIcon className="size-3" aria-hidden />
               {workspace.memberCount} members
             </div>
           )
         )}
       </div>
-      <div className="absolute top-2 right-2 z-10 flex gap-1">
+      <div className="absolute top-3.5 right-3.5 z-10 flex gap-1">
         {!workspace.archived && (
           <Button
             variant="secondary"
@@ -85,8 +87,8 @@ export function WorkspaceCard({ workspace }: { workspace: Workspace }) {
             aria-pressed={workspace.starred}
             className={
               workspace.starred
-                ? "bg-background/80 backdrop-blur"
-                : "bg-background/80 opacity-0 backdrop-blur group-hover/card:opacity-100 focus-visible:opacity-100"
+                ? "glass"
+                : "glass opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100"
             }
             onClick={() => toggleStar(workspace.id)}
           >
@@ -102,7 +104,7 @@ export function WorkspaceCard({ workspace }: { workspace: Workspace }) {
             variant="secondary"
             size="icon-sm"
             aria-label="Workspace actions"
-            className="bg-background/80 opacity-0 backdrop-blur group-hover/card:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100"
+            className="glass opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100"
           >
             <MoreHorizontalIcon />
           </Button>

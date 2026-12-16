@@ -41,7 +41,7 @@ onRecordsRestored((id) => {
 })
 
 // The prototype kept everything in localStorage; the server has it now.
-localStorage.removeItem("lattice:knowledge")
+localStorage.removeItem("flowfolio:knowledge")
 
 // ---- Sign-in: start the queue and load the workspace list -----------------
 
@@ -163,7 +163,7 @@ type DataMessage = { type: "changed"; workspaceId: string }
 const channel =
   typeof BroadcastChannel === "undefined"
     ? null
-    : new BroadcastChannel("lattice:data")
+    : new BroadcastChannel("flowfolio:data")
 
 onOpsSent((workspaceIds) => {
   for (const id of workspaceIds) {

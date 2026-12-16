@@ -3,7 +3,7 @@
  * created only once the code is entered. The ticket proves this tab started
  * (or signed in to) the sign-up; nothing else can confirm it.
  */
-const KEY = "lattice:signup"
+const KEY = "flowfolio:signup"
 
 export interface PendingSignup {
   ticket: string

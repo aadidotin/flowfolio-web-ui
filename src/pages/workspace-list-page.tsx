@@ -138,7 +138,7 @@ export function WorkspaceListPage({ filter }: { filter: Filter }) {
           {[0, 1, 2].map((i) => (
             <div
               key={i}
-              className="h-52 animate-pulse rounded-xl border bg-muted/50"
+              className="h-52 animate-pulse rounded-md border bg-muted/50"
             />
           ))}
         </div>

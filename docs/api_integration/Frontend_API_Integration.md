@@ -47,7 +47,7 @@ All recorded in section 15 of `Backend_Architecture_Blueprint.md`.
 | Saving | **By kind of change**: discrete actions after 250 ms (merged if repeated), note text 1.5 s after typing stops (at most every 5 s), drags once at drag end, the viewport 2 s after it stops, deletes when the 6 s undo window closes. |
 | Unsent changes | Kept in a queue saved to `localStorage` under the user's ID, so a reload or crash sends them later instead of losing them. A "Saving… / Saved" indicator shows the state. |
 | Undo | Edits are undone by sending the opposite change. Deletes wait 6 s; Undo (toast or Ctrl+Z) cancels the waiting delete. After that a delete is final and leaves the undo stack. |
-| Content in the browser | Memory only. `lattice:knowledge` is no longer persisted. |
+| Content in the browser | Memory only. `flowfolio:knowledge` is no longer persisted. |
 | Workspace data | Loaded when a workspace opens: topics, relationships, tags, viewport. Notes and attachments load per topic, when its details panel opens. Topics carry `note_count` and `attachment_count` for the badges. |
 | Workspace cards | `topic_count` on every workspace; `GET /workspaces?preview=true` adds up to 300 topic positions per workspace for the mini map. |
 | Templates, duplicate, paste | Server endpoints, one request each (`template_id`, `/duplicate`, `/topics/copy`). |
@@ -595,7 +595,7 @@ function schedule() {
 }
 
 // Persistence: per user, together with the ID map.
-const storageKey = () => `lattice:sync-queue:${useAuthStore.getState().user!.id}`
+const storageKey = () => `flowfolio:sync-queue:${useAuthStore.getState().user!.id}`
 function save() {
   localStorage.setItem(storageKey(), JSON.stringify({ ops, ids: idSnapshot() }))
 }
@@ -643,7 +643,7 @@ onSignOut((reason) => {
   ops = []
   clearIds()
   window.clearTimeout(wakeTimer)
-  // An expired session keeps lattice:sync-queue:<userId> for the next sign-in of the
+  // An expired session keeps flowfolio:sync-queue:<userId> for the next sign-in of the
   // same user. A sign-out (here or in another tab) has already emptied it.
   if (reason !== "expired") localStorage.removeItem(storageKey())
 })
@@ -982,7 +982,7 @@ after concurrent edits elsewhere. The rollback reload then fixes the screen.
 
 ### The viewport
 
-- Remove `viewports` from the persisted `lattice:ui` store.
+- Remove `viewports` from the persisted `flowfolio:ui` store.
 - On open, `loadWorkspace` returns the saved viewport: use it as the canvas's
   `defaultViewport`, or `fitView` when it is `null`.
 - `onMoveEnd` enqueues `PUT /workspaces/{ws}/canvas/viewport` `{x, y, zoom}` with
@@ -1383,12 +1383,12 @@ a second later.
 The server keeps whatever was saved last ("last write wins") per field. To keep screens fresh:
 
 - **Tabs of one browser:** after the queue sends ops for a workspace, broadcast
-  `{type: "changed", workspaceId}` on a `BroadcastChannel("lattice:data")`. Another tab with
+  `{type: "changed", workspaceId}` on a `BroadcastChannel("flowfolio:data")`. Another tab with
   that workspace open reloads it (`loadWorkspace`) when its own queue for it is idle.
 - **Other devices:** reload the open workspace when the tab becomes visible again after more
   than 60 seconds hidden, and refresh the workspace list when returning to the dashboard.
 - **One queue per tab:** each tab sends its own changes. Tabs share the persisted queue key,
-  so take a Web Lock (`navigator.locks.request("lattice:sync", …)`) around `pump()`: only one
+  so take a Web Lock (`navigator.locks.request("flowfolio:sync", …)`) around `pump()`: only one
   tab sends at a time. At start-up, a tab adopts ops persisted by a tab that was closed.
 
 ---
@@ -1417,13 +1417,13 @@ The server keeps whatever was saved last ("last write wins") per field. To keep 
 
 | File / code | Why |
 |---|---|
-| `persist(…)` around `knowledge-store` and the `lattice:knowledge` key | Content lives on the server. Remove the key once at start-up (Part 1, section 12). |
+| `persist(…)` around `knowledge-store` and the `flowfolio:knowledge` key | Content lives on the server. Remove the key once at start-up (Part 1, section 12). |
 | `domain/seed.ts`, `resetDemoData`, "Reset demo data" | The server seeds new accounts. |
 | `domain/templates.ts` data, `getTemplate`, `instantiateTemplate` (and `buildWorkspace`'s template branch) | `GET /templates` and `template_id`. |
 | `cloneWorkspace` | `POST /workspaces/{id}/duplicate`. |
 | `domain/search.ts` (`searchTopics`, `searchWorkspaces`, `tagNamesInScope`) | `GET /search`, `GET /tags`. |
 | Snapshot history in `store/history.ts` | Commands (section 7). |
-| `viewports` (and `viewModes`) in `lattice:ui` | The viewport is on the server; view modes referred to old IDs. |
+| `viewports` (and `viewModes`) in `flowfolio:ui` | The viewport is on the server; view modes referred to old IDs. |
 | `newId(prefix)` | `newLocalId()` (section 4). |
 | `useTopicCounts()` in `store/selectors.ts`, `useWorkspaceTopics` in `workspace-card.tsx` | `topicCount` and `preview` on the workspace. |
 | "Prototype: only the name is stored" | Real uploads. |

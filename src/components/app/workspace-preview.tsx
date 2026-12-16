@@ -35,7 +35,7 @@ export const WorkspacePreview = memo(function WorkspacePreview({
 
   if (!view) {
     return (
-      <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
+      <div className="label-mono flex h-full items-center justify-center opacity-50">
         Empty workspace
       </div>
     )
@@ -66,8 +66,8 @@ export const WorkspacePreview = memo(function WorkspacePreview({
             d={`M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`}
             fill="none"
             stroke="currentColor"
-            strokeOpacity={0.25}
-            strokeWidth={4}
+            strokeOpacity={0.4}
+            strokeWidth={3}
           />
         )
       })}
@@ -78,9 +78,9 @@ export const WorkspacePreview = memo(function WorkspacePreview({
           y={t.position.y}
           width={180}
           height={40}
-          rx={10}
+          rx={3}
           fill={t.parentId ? "currentColor" : accent}
-          fillOpacity={t.parentId ? 0.12 : 0.85}
+          fillOpacity={t.parentId ? 0.75 : 1}
         />
       ))}
     </svg>

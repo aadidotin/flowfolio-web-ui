@@ -141,7 +141,7 @@ assert(fromApi.note(baseNoteRead).version === 0)
   - Six single-digit inputs. Typing moves focus forward, Backspace moves it back, and pasting 6 digits fills all of them.
   - It auto-submits on the 6th digit.
 - **Sending the code:**
-  - On mount, call `resendCode()` unless a code was sent in the last 60 s. Track this in `sessionStorage` key `lattice:code-sent-at`; `register-page` sets it after a successful register.
+  - On mount, call `resendCode()` unless a code was sent in the last 60 s. Track this in `sessionStorage` key `flowfolio:code-sent-at`; `register-page` sets it after a successful register.
   - Ignore a 429 here; the countdown shows it instead.
 - **Resend:** "Resend code (in 0:42)" counts down from 60 s, or from `Retry-After` on a 429.
 - **Errors:**

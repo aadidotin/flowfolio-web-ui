@@ -149,7 +149,7 @@ export function RelationshipEditor({
       role="dialog"
       aria-label="Edit connection"
       tabIndex={-1}
-      className="nodrag nopan nowheel flex w-80 animate-in flex-col gap-3 rounded-xl border bg-popover p-3 text-popover-foreground shadow-lg fade-in-0 outline-none zoom-in-95"
+      className="nodrag nopan nowheel glass flex w-80 animate-in flex-col gap-3 rounded-xl p-3 text-popover-foreground fade-in-0 outline-none zoom-in-95"
       onKeyDown={(e) => {
         e.stopPropagation()
         const typing = (e.target as HTMLElement).closest("input, textarea")

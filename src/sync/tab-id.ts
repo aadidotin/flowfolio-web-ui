@@ -1,6 +1,6 @@
 import { nanoid } from "nanoid"
 
-const TAB_KEY = "lattice:tab-id"
+const TAB_KEY = "flowfolio:tab-id"
 
 /**
  * A stable ID for this tab (kept across reloads by sessionStorage), held
@@ -18,7 +18,7 @@ async function claimTabId(): Promise<string> {
   for (;;) {
     const got = await new Promise<boolean>((done) => {
       void navigator.locks.request(
-        `lattice:tab:${id}`,
+        `flowfolio:tab:${id}`,
         { ifAvailable: true },
         (lock) => {
           done(Boolean(lock))

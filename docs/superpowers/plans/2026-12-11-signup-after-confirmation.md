@@ -114,7 +114,7 @@
 - Consumes: Task 1's endpoints and bodies.
 - Produces:
   - `authApi.register(input) -> Promise<{signup_ticket, email, resend_in}>`, `authApi.confirmSignup(ticket, code) -> Promise<TokenResponse>`, `authApi.resendSignupCode(ticket) -> Promise<void>`; `verifyEmail` and `resendCode` removed.
-  - `pending-signup.ts`: `savePendingSignup({ticket, email, resendAt})`, `pendingSignup(): {ticket, email, resendAt} | null`, `forgetPendingSignup()`, `resendWait(): number` (seconds until `resendAt`), all on `sessionStorage` key `lattice:signup`.
+  - `pending-signup.ts`: `savePendingSignup({ticket, email, resendAt})`, `pendingSignup(): {ticket, email, resendAt} | null`, `forgetPendingSignup()`, `resendWait(): number` (seconds until `resendAt`), all on `sessionStorage` key `flowfolio:signup`.
   - `/verify-email` sits under `RedirectIfAuthenticated` next to `/login` and `/register`; `RequireVerified` removed.
 
 - [ ] **Step 1: Write the checks:**

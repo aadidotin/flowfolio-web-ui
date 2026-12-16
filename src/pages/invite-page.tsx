@@ -279,7 +279,7 @@ function InviteLayout({
       description="Workspace invite"
       footer={
         <Link to="/" className="font-medium text-foreground hover:underline">
-          Go to Lattice
+          Go to Flowfolio
         </Link>
       }
     >

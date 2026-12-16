@@ -114,7 +114,7 @@ export const useUIStore = create<UIState>()(
         set((s) => ({ showRelationships: !s.showRelationships })),
     }),
     {
-      name: "lattice:ui",
+      name: "flowfolio:ui",
       version: 1,
       partialize: (s) => ({
         sidebarCollapsed: s.sidebarCollapsed,

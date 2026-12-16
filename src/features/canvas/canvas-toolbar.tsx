@@ -50,8 +50,9 @@ function ToolButton({
           disabled={disabled}
           onClick={onClick}
           className={cn(
-            "flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4",
-            active && "bg-muted text-foreground"
+            "flex size-8 items-center justify-center rounded-[7px] text-foreground/70 transition-colors hover:bg-foreground/[0.07] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-35 [&_svg]:size-4",
+            active &&
+              "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground"
           )}
         >
           {children}
@@ -89,7 +90,7 @@ export function CanvasToolbar({
       <div
         role="toolbar"
         aria-label="Canvas controls"
-        className="flex items-center gap-0.5 rounded-lg border bg-background/95 p-1 shadow-sm backdrop-blur"
+        className="glass flex items-center gap-0.5 rounded-xl p-1.5"
       >
         {onAddTopic && (
           <ToolButton label="Add topic" shortcut="N" onClick={onAddTopic}>
@@ -117,7 +118,7 @@ export function CanvasToolbar({
             <button
               type="button"
               onClick={() => zoomTo(1, { duration: 200 })}
-              className="h-7 w-12 rounded-md text-xs text-muted-foreground tabular-nums transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+              className="h-8 w-12 rounded-[7px] font-mono text-[11px] text-muted-foreground tabular-nums transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
               aria-label={`Zoom ${Math.round(zoom * 100)}%. Reset to 100%`}
             >
               {Math.round(zoom * 100)}%
