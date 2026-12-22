@@ -45,6 +45,13 @@ export function LoginPage() {
     return s ? `/register?${s}` : "/register"
   })()
 
+  const forgotHref = (() => {
+    const q = new URLSearchParams(params)
+    if (email.trim()) q.set("email", email.trim())
+    const s = q.toString()
+    return s ? `/forgot-password?${s}` : "/forgot-password"
+  })()
+
   function validate(): Errors {
     const found: Errors = {}
     if (!EMAIL_PATTERN.test(email.trim()))
@@ -176,6 +183,12 @@ export function LoginPage() {
             />
           )}
         </Field>
+        <Link
+          to={forgotHref}
+          className="-mt-2 self-end text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        >
+          Forgot password?
+        </Link>
 
         <Button
           type="submit"

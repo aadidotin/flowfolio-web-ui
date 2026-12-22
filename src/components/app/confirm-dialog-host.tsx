@@ -1,3 +1,5 @@
+import { useRef } from "react"
+
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,10 +16,17 @@ import { useUIStore } from "@/store/ui-store"
 export function ConfirmDialogHost() {
   const confirm = useUIStore((s) => s.confirm)
   const close = useUIStore((s) => s.closeConfirm)
+  // Kept from opening: the request is gone by the time the dialog closes.
+  const returnFocus = useRef<HTMLElement | null>(null)
 
   return (
     <AlertDialog open={!!confirm} onOpenChange={(open) => !open && close()}>
-      <AlertDialogContent>
+      <AlertDialogContent
+        onOpenAutoFocus={() => {
+          returnFocus.current = confirm?.returnFocus ?? null
+        }}
+        onCloseAutoFocus={() => returnFocus.current?.focus()}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>{confirm?.title}</AlertDialogTitle>
           {confirm?.description && (

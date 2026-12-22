@@ -74,6 +74,13 @@ onOpResult((op, result) => {
         : RECORD_PATH.exec(op.path)?.[1]
       : op.creates
   if (me && edited) useKnowledgeStore.getState().markEditedBy(edited, me)
+  // A batch of topic edits: each topic it changed (not only folded).
+  if (me && op.mergeAs === "topics")
+    for (const { topic_id, ...sent } of (
+      op.body as { topics: ({ topic_id: string } & object)[] }
+    ).topics)
+      if (Object.keys(sent).some((k) => k !== "is_collapsed"))
+        useKnowledgeStore.getState().markEditedBy(topic_id, me)
   // A note's next save is based on the version this one made.
   const version = (result as { version?: unknown } | undefined)?.version
   const noteId = op.meta?.noteId ?? op.creates

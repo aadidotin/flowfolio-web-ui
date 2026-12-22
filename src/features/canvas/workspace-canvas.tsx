@@ -102,12 +102,18 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
 
   const nodes = useMemo(() => {
     const selected = new Set(selectedTopicIds)
-    return graph.nodes.map((n) => ({
-      ...n,
-      position: dragPositions[n.id] ?? n.position,
-      measured: measured[n.id],
-      selected: selected.has(n.id),
-    }))
+    return graph.nodes.map((n) => {
+      const drag = dragPositions[n.id]
+      return {
+        ...n,
+        position: drag ?? n.position,
+        measured: measured[n.id],
+        selected: selected.has(n.id),
+        // A dragged card isn't selected by the drag, so raise it ourselves:
+        // above every card, including the one it's dropped onto.
+        ...(drag && { zIndex: 2000 }),
+      }
+    })
   }, [graph.nodes, dragPositions, measured, selectedTopicIds])
 
   const edges = useMemo(() => {
@@ -412,6 +418,10 @@ function CanvasInner({ workspaceId }: { workspaceId: ID }) {
           elevateEdgesOnSelect={false}
           zoomOnDoubleClick={false}
           nodeDragThreshold={2}
+          // Only a click selects a card (and shows it in the details panel).
+          // Selecting on drag would open the panel mid-drag and pan the
+          // canvas out from under the pointer.
+          selectNodesOnDrag={false}
           elevateNodesOnSelect
           disableKeyboardA11y
           onlyRenderVisibleElements

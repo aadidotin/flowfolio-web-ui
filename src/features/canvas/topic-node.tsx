@@ -10,10 +10,12 @@ import {
   CornerDownRightIcon,
   FileTextIcon,
   GitForkIcon,
+  LockIcon,
   PencilIcon,
   PlusIcon,
 } from "lucide-react"
 import { memo, useEffect, useRef } from "react"
+import { toast } from "sonner"
 import { cn } from "cn"
 
 import { chipStyle, colorValue, memberColor, tint } from "@/domain/colors"
@@ -130,6 +132,9 @@ export const TopicNode = memo(function TopicNode({
   // Others here: who has this card selected, who is editing its notes.
   const { watcher, others, editor } = useCardPresence(id)
   const hasFooter = tags.length > 0 || noteCount > 0
+  // Where a press on a locked card started: dragging from it says it's locked.
+  const lockedPress = useRef<{ x: number; y: number } | null>(null)
+  const lockedForMe = topic.locked && editable
 
   return (
     <>
@@ -157,6 +162,22 @@ export const TopicNode = memo(function TopicNode({
         data-active={isActive || undefined}
         onMouseEnter={hover.enter}
         onMouseLeave={hover.leave}
+        onPointerDown={(e) => {
+          lockedPress.current =
+            lockedForMe && e.button === 0
+              ? { x: e.clientX, y: e.clientY }
+              : null
+        }}
+        onPointerMove={(e) => {
+          const start = lockedPress.current
+          if (!start || !(e.buttons & 1)) return
+          if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < 6) return
+          lockedPress.current = null
+          toast("This card is locked", {
+            description: "Unlock it to move it.",
+            id: "card-locked",
+          })
+        }}
         onDoubleClick={(e) => {
           e.stopPropagation()
           if (editable) commands.edit(id)
@@ -164,6 +185,8 @@ export const TopicNode = memo(function TopicNode({
         className={cn(
           // nokey: Shift+press on a card drags it (in a straight line)
           // instead of starting React Flow's Shift selection box.
+          // nopan: dragging a locked card doesn't pan the canvas either.
+          lockedForMe && "nopan",
           "nokey group/topic relative rounded-[5px] border bg-card text-card-foreground shadow-[inset_0_1px_0_var(--glass-highlight),0_1px_2px_color-mix(in_oklab,black_8%,transparent),0_8px_18px_-12px_color-mix(in_oklab,black_40%,transparent)] transition-[box-shadow,border-color,transform] duration-150",
           "hover:-translate-y-px hover:border-foreground/30 hover:shadow-[inset_0_1px_0_var(--glass-highlight),0_2px_4px_color-mix(in_oklab,black_8%,transparent),0_16px_28px_-14px_color-mix(in_oklab,black_45%,transparent)]",
           isRoot && "border-ink bg-ink text-ink-foreground hover:border-ink",
@@ -206,6 +229,16 @@ export const TopicNode = memo(function TopicNode({
             style={{ background: memberColor(editor.color) }}
           >
             <PencilIcon className="size-3" />
+          </span>
+        )}
+        {topic.locked && (
+          <span
+            role="img"
+            aria-label="Locked"
+            title="Locked: it can't be moved"
+            className="pointer-events-none absolute -bottom-2 -left-2 z-10 flex size-5 items-center justify-center rounded-full border bg-background text-muted-foreground shadow-xs"
+          >
+            <LockIcon className="size-3" />
           </span>
         )}
         {/* Parent → subtopic lines: one attachment point per side (graph.ts

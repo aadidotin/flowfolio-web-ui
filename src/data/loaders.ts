@@ -20,7 +20,13 @@ import type {
   WorkspaceRead,
 } from "@/lib/api/types"
 import { toServer } from "@/sync/ids"
-import { dropWorkspaceOps, hasPending, waitUntilIdle } from "@/sync/queue"
+import {
+  dropWorkspaceOps,
+  hasPending,
+  isViewport,
+  waitUntilIdle,
+  watchSaves,
+} from "@/sync/queue"
 import { useKnowledgeStore } from "@/store/knowledge-store"
 import { useUIStore } from "@/store/ui-store"
 import { loadMembers } from "@/features/members/members-store"
@@ -104,6 +110,9 @@ export async function loadWorkspace(workspaceId: ID, signal?: AbortSignal) {
   await settle(workspaceId)
   const id = toServer(workspaceId)
   if (!id) throw new ApiError({ status: 404, message: "Not saved yet" })
+  const savedMeanwhile = watchSaves(
+    (op) => op.workspaceId === workspaceId && !isViewport(op)
+  )
   const [topics, relationships, tags, viewport] = await Promise.all([
     request<ListOf<TopicRead>>(`/v1/workspaces/${id}/topics`, { signal }),
     request<ListOf<RelationshipRead>>(`/v1/workspaces/${id}/relationships`, {
@@ -113,9 +122,10 @@ export async function loadWorkspace(workspaceId: ID, signal?: AbortSignal) {
     request<ViewportRead | null>(`/v1/workspaces/${id}/canvas/viewport`, {
       signal,
     }),
-  ])
+  ]).finally(savedMeanwhile)
   // Changes made while loading are newer: try again once they're sent.
-  if (hasPending(workspaceId)) return loadWorkspace(workspaceId, signal)
+  if (savedMeanwhile() || hasPending(workspaceId))
+    return loadWorkspace(workspaceId, signal)
   loadedTopics.clear()
   useOpenWorkspace.setState((s) => ({ generation: s.generation + 1 }))
   store().replaceWorkspaceContent(workspaceId, {

@@ -130,6 +130,7 @@ export interface TopicRead {
   position_x: number
   position_y: number
   is_collapsed: boolean
+  is_locked: boolean // locked against accidental moves; any editor can unlock it
   tag_ids: string[]
   note_count: number
   attachment_count: number
@@ -457,7 +458,9 @@ export interface Op {
 
 | Change | `notBefore` | `key` (merging) |
 |---|---|---|
-| Create anything, rename, recolour, star, archive, collapse, tag on/off, move, reorder, relationship edits, attachment edits | now + 250 ms | `PATCH <path>` for updates; creates have none |
+| Create anything, star, archive, tag on/off, move, reorder, relationship edits, attachment edits | now + 250 ms | `PATCH <path>` for updates; creates have none |
+| Topic fields (rename, recolour, lock, side) | now + 250 ms, but at most `firstAt` + 2000 ms | `topics:<workspaceId>` |
+| Fold / unfold | now + 250 ms, but at most `firstAt` + 2000 ms | `folds:<workspaceId>` |
 | Note title | now + 250 ms | `PATCH /notes/<id>` |
 | Note content | now + 1500 ms, but at most `firstAt` + 5000 ms | `PATCH /notes/<id>` |
 | Drag end, tidy layout, re-stacking | now + 250 ms | `positions:<workspaceId>` |
@@ -467,15 +470,22 @@ export interface Op {
 
 ### Merging
 
-When an op with a `key` is enqueued and a pending (not yet sent) op has the same key:
+When an op with a `key` is enqueued and a pending (not yet sent) op has the same key, it merges
+into the **newest** such op (an older one can be pending again after a failed send; it's sent
+first):
 
 - **PATCH**: the bodies are merged (later fields win), with `notBefore` from the new op and
   `firstAt` from the old one.
 - **Positions**: the `positions` arrays are merged by `topic_id`.
+- **Topic batches** (`topics:`, `folds:`): the items are merged by `topic_id`, later fields
+  win. A batch never grows past 5000 topics (nor does a positions batch): the rest starts a
+  new one.
 - **Viewport**: the new body replaces the old one.
 
 Also: a PATCH for a record whose **create is still pending** is folded into the create's body,
-for the fields the create endpoint accepts. Creates are **not** cancelled by a later delete:
+for the fields the create endpoint accepts, unless an earlier change to that record is pending
+too (the create failed and waits to be retried): then it merges with that change, which is
+sent after the create. Creates are **not** cancelled by a later delete:
 both are sent. That keeps Undo of the delete simple (the record still exists on the server).
 
 ### Sending
@@ -936,9 +946,10 @@ identical to the web-UI's.
 | Action | Request | Response |
 |---|---|---|
 | List all of a workspace | `GET /workspaces/{id}/topics` (`?tag_id=…` repeatable to filter) | `{items, total}`; parents and their order via `parent_id`/`sort_order` |
-| Create | `POST /workspaces/{id}/topics` `{parent_id?, index?, title?, description?, icon?, color?, position_x?, position_y?, is_collapsed?}` | `201` topic |
+| Create | `POST /workspaces/{id}/topics` `{parent_id?, index?, title?, description?, icon?, color?, position_x?, position_y?, is_collapsed?, is_locked?}` | `201` topic |
 | Get / children | `GET /topics/{id}`, `GET /topics/{id}/children` | topic / `{items, total}` |
-| Edit | `PATCH /topics/{id}` any of `{title, description, icon, color, position_x, position_y, is_collapsed}` (`icon`/`color` accept `null`) | topic |
+| Edit | `PATCH /topics/{id}` any of `{title, description, icon, color, position_x, position_y, is_collapsed, is_locked}` (`icon`/`color` accept `null`) | topic |
+| Edit many | `PATCH /workspaces/{id}/topics` `{topics: [{topic_id, …any Edit field}]}` (1–5000, each topic once, all or nothing; viewer rights if every item only folds) | `204`, one `topic.upserted` |
 | Move / reorder | `PATCH /topics/{id}/move` `{parent_id, index?}` (`parent_id: null` = top level; omit `index` to append) | topic |
 | Positions | `PATCH /workspaces/{id}/canvas/positions` `{positions: [{topic_id, position_x, position_y}]}` (1–5000, all or nothing) | `204` |
 | Delete | `DELETE /topics/{id}` (the whole subtree, with its notes, attachments, tag links and relationships; files removed) | `204` |
@@ -953,8 +964,8 @@ server order agree without sending every sibling.
 | Action | Requests |
 |---|---|
 | `addTopic(input)` | `POST /workspaces/{ws}/topics` with `parent_id`, `index` (the local insertion index), title, position…; `creates: <local id>`. |
-| `updateTopics(ids, patch)` | One `PATCH /topics/{id}` per topic with `toApi.topicPatch(patch)` (merged by key). Multi-select recolour sends one per topic. |
-| `setCollapsed`, `toggleCollapsed` | `PATCH /topics/{id}` `{is_collapsed}` per topic. |
+| `updateTopics(ids, patch)` | **One** `PATCH /workspaces/{ws}/topics` with an item per topic (`toApi.topicPatch(patch)` plus `topic_id`), whatever the number of topics. Every topic field edit goes this way (key `topics:<ws>`): waiting edits merge per topic, later fields win, and an item for a topic whose create hasn't been sent joins the create (unless a waiting batch already has changes to it). A batch goes out at most 2 s after its first edit, and holds at most 5000 topics (more go in further batches, as do positions). If a create is refused, only that topic's items are dropped from waiting batches. |
+| `setCollapsed`, `toggleCollapsed` | `{is_collapsed}` items in a batch of their own (key `folds:<ws>`), never with other fields: folding is per person and needs only viewer rights (section 21), so an edit refused after losing editor rights doesn't take the folds with it. |
 | `moveTopics(positions)` (drag end) | **One** `PATCH /workspaces/{ws}/canvas/positions` with all moved topics (key `positions:<ws>`). |
 | `tidyLayout(ws)` | One positions batch with every topic whose position changed. |
 | `reparentTopic(id, parentId, opts)` | `PATCH /topics/{id}/move` `{parent_id}`, then the positions batch for the subtree it moved. |
@@ -1209,8 +1220,12 @@ skeleton; the badge already shows `noteCount`.
 | Add / remove one | `POST` / `DELETE /topics/{id}/tags/{tagId}` (no change if already so) | `{items, total}` / `204` |
 
 Names are trimmed and inner spaces collapsed (`"  core  concept "` → `"core concept"`). Without
-a `color`, new tags rotate through the palette, as `TAG_COLORS` does. Topic responses carry
-`tag_ids`, so you never need `GET /topics/{id}/tags` for display.
+a `color`, new tags rotate through the palette, as `TAG_ROTATION` does. Tags have 18 colors,
+more than topics and connections: the topic colors (`slate`, `blue`, `violet`, `emerald`,
+`amber`, `rose`, `cyan`) plus `red`, `orange`, `yellow`, `lime`, `teal`, `sky`, `indigo`,
+`purple`, `pink`, `brown`, `stone` (`TAG_PALETTE` in `src/domain/colors.ts`). A client
+built before the larger palette can't show the new colors: deploy the web-UI first. Topic responses
+carry `tag_ids`, so you never need `GET /topics/{id}/tags` for display.
 
 Rename collision (captured):
 
@@ -1224,7 +1239,7 @@ Rename collision (captured):
 | `addTagToTopic(topicId, name)` | If the workspace has a tag with that name locally, link it. Otherwise create it locally with a `tmp_` ID, then enqueue `POST /workspaces/{ws}/tags` `{name}` with `creates: <tmp id>`, then `POST /topics/{topicId}/tags/{tmp id}`. The queue sends them in order. A `200` answer (someone else created it meanwhile) still maps your `tmp_` ID to the existing tag's ID. |
 | `setTopicTag(topicId, tagId, on)` | `POST` or `DELETE /topics/{topicId}/tags/{tagId}`, key `tag:<topic>:<tag>`: the later one replaces the earlier. |
 | Tag rename / recolour (tag editor) | `PATCH /tags/{id}`. Check name collisions locally first; offer "Use existing tag" when they collide. |
-| Delete tag | `DELETE /tags/{id}` after a confirm; remove it from every local topic's `tagIds`. |
+| `deleteTag(tagId)` | `DELETE /tags/{id}` after a confirm, with no undo window; removes it from every local topic's `tagIds` without unlink calls. Sent at once, so creating the same name again afterwards makes a new tag. |
 
 ---
 
@@ -1487,7 +1502,7 @@ All paths are under `/api/v1` and need `Authorization: Bearer <access token>`.
 | GET, PATCH, DELETE | `/workspaces/{id}` | 8 |
 | POST | `/workspaces/{id}/open` | 8 |
 | POST | `/workspaces/{id}/duplicate` | 8 |
-| GET, POST | `/workspaces/{id}/topics` | 9 |
+| GET, POST, PATCH | `/workspaces/{id}/topics` | 9 |
 | POST | `/workspaces/{id}/topics/copy` | 10 |
 | PATCH | `/workspaces/{id}/canvas/positions` | 9 |
 | GET, PUT | `/workspaces/{id}/canvas/viewport` | 9 |

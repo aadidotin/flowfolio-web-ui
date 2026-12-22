@@ -4,10 +4,12 @@ import { AppShell } from "@/components/app/app-shell"
 import { RedirectIfAuthenticated, RequireAuth } from "@/features/auth/guards"
 import { WorkspacePage } from "@/features/workspace/workspace-page"
 import { DashboardPage } from "@/pages/dashboard-page"
+import { ForgotPasswordPage } from "@/pages/forgot-password-page"
 import { InvitePage } from "@/pages/invite-page"
 import { LoginPage } from "@/pages/login-page"
 import { NotFoundPage } from "@/pages/not-found-page"
 import { RegisterPage } from "@/pages/register-page"
+import { ResetPasswordPage } from "@/pages/reset-password-page"
 import { SettingsPage } from "@/pages/settings-page"
 import { TemplatesPage } from "@/pages/templates-page"
 import { VerifyEmailPage } from "@/pages/verify-email-page"
@@ -26,6 +28,9 @@ export const router = createBrowserRouter([
   },
   // Joining from an invite link: works signed in or out.
   { path: "invite/:token", element: <InvitePage /> },
+  // Password reset by email: also works signed in or out.
+  { path: "forgot-password", element: <ForgotPasswordPage /> },
+  { path: "reset-password", element: <ResetPasswordPage /> },
   // Everything else needs a signed-in user.
   {
     element: <RequireAuth />,

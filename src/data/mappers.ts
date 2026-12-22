@@ -58,6 +58,7 @@ export const fromApi = {
     position: { x: t.position_x, y: t.position_y },
     direction: t.direction ?? null,
     collapsed: t.is_collapsed,
+    locked: t.is_locked ?? false,
     noteCount: t.note_count,
     attachmentCount: t.attachment_count,
     createdAt: time(t.created_at),
@@ -129,6 +130,7 @@ export const toApi = {
     position_y: t.position.y,
     direction: t.direction ?? undefined,
     is_collapsed: t.collapsed,
+    is_locked: t.locked,
   }),
   relationshipCreate: (r: Relationship) => ({
     source_topic_id: r.sourceId,

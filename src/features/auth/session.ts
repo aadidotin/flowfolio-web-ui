@@ -23,7 +23,7 @@ let accessTokenExpiresAt = 0
 let refreshing: Promise<string> | null = null
 let controller = new AbortController()
 
-export type SignOutReason = "user" | "expired" | "other-tab"
+export type SignOutReason = "user" | "expired" | "other-tab" | "password-reset"
 
 // ---- Hooks for other features ----------------------------------------------
 

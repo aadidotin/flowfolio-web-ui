@@ -27,8 +27,11 @@ export interface Op {
   body?: unknown
   /** Ops with the same key are merged while waiting (see `merge`). */
   key?: string
-  /** fields: merge bodies · positions: merge by topic_id · replace: newest wins */
-  mergeAs?: "fields" | "positions" | "replace"
+  /**
+   * fields: merge bodies · positions: merge by topic_id · topics: merge each
+   * topic's fields by topic_id · replace: newest wins
+   */
+  mergeAs?: "fields" | "positions" | "topics" | "replace"
   /** Local ID that the response's `id` belongs to. */
   creates?: string
   /** Copy: source local ID → the copy's local ID. */
@@ -52,6 +55,8 @@ export type OpInput = Omit<Op, "id" | "attempts" | "firstAt" | "notBefore"> & {
 }
 
 export const DEFAULT_DELAY_MS = 250
+/** The most topics the server takes in one topics or positions batch. */
+export const MAX_BATCH = 5000
 export const DELETE_UNDO_MS = 6000
 const RETRY_DELAYS = [1_000, 2_000, 5_000, 10_000, 30_000]
 
@@ -96,6 +101,33 @@ const settled = () => {
 /** Whether one of my changes is being sent right now. */
 export const isSending = () => inFlight !== null
 
+/** Per workspace: the live event my newest save made. */
+const savedEvents = new Map<string, number>()
+/**
+ * The live event of my newest save to a workspace (0: none). Events before
+ * it may hold values that save replaced.
+ */
+export const lastSavedEvent = (workspaceId: string) =>
+  savedEvents.get(workspaceId) ?? 0
+
+const saveWatchers = new Set<(op: Op) => void>()
+/**
+ * Watches for matching changes being saved from now on. Call the returned
+ * function to stop and learn whether any was: what was read from the server
+ * meanwhile may be older than them.
+ */
+export function watchSaves(matches: (op: Op) => boolean): () => boolean {
+  let saved = false
+  const watcher = (op: Op) => {
+    if (matches(op)) saved = true
+  }
+  saveWatchers.add(watcher)
+  return () => {
+    saveWatchers.delete(watcher)
+    return saved
+  }
+}
+
 let beforeSend: ((op: Op) => Op) | null = null
 /**
  * Adjusts each op just before it's sent (not when queued): a note's
@@ -126,13 +158,46 @@ export function enqueue(input: OpInput): string {
 
 const waiting = (o: Op) => o !== inFlight && o.attempts === 0
 
+/** A batch of topic field changes (PATCH /workspaces/{id}/topics). */
+type TopicItem = { topic_id: string } & Record<string, unknown>
+const topicItems = (o: Op) =>
+  o.mergeAs === "topics" ? (o.body as { topics: TopicItem[] }).topics : null
+
+/**
+ * Items for a topic whose create hasn't been sent join the create; the
+ * rest stay. True if none are left. Not when a waiting batch already has
+ * changes to that topic (a create being retried): those are sent after the
+ * create, so newer changes must go with them.
+ */
+function joinCreates(op: Op): boolean {
+  const queued = (topicId: string) =>
+    ops.some(
+      (o) =>
+        o.key === op.key &&
+        waiting(o) &&
+        topicItems(o)!.some((t) => t.topic_id === topicId)
+    )
+  const rest = topicItems(op)!.filter(({ topic_id, ...fields }) => {
+    const create = ops.find((o) => o.creates === topic_id && waiting(o))
+    if (!create || queued(topic_id)) return true
+    create.body = { ...(create.body as object), ...fields }
+    return false
+  })
+  op.body = { topics: rest }
+  return rest.length === 0
+}
+
 function merge(op: Op): boolean {
-  // A PATCH of a record whose create hasn't been sent yet joins the create.
+  if (op.mergeAs === "topics" && joinCreates(op)) return true
+  // A PATCH of a record whose create hasn't been sent yet joins the create,
+  // unless an earlier PATCH of it waits too (the create is being retried):
+  // that one is sent after the create, so this must go with it.
   if (op.method === "PATCH" && op.mergeAs === "fields") {
     const local = op.path.match(TMP)?.[0]
     const create =
       local &&
       op.path.endsWith(local) &&
+      !ops.some((o) => o.key === op.key && waiting(o)) &&
       ops.find((o) => o.creates === local && waiting(o))
     if (create) {
       create.body = { ...(create.body as object), ...(op.body as object) }
@@ -140,7 +205,8 @@ function merge(op: Op): boolean {
     }
   }
   if (!op.key) return false
-  const prev = ops.find((o) => o.key === op.key && waiting(o))
+  // The newest: a full batch is followed by another with the same key.
+  const prev = ops.findLast((o) => o.key === op.key && waiting(o))
   if (!prev) return false
   if (op.mergeAs === "fields") {
     prev.body = { ...(prev.body as object), ...(op.body as object) }
@@ -152,7 +218,14 @@ function merge(op: Op): boolean {
         p,
       ])
     )
+    if (byTopic.size > MAX_BATCH) return false
     prev.body = { positions: [...byTopic.values()] }
+  } else if (op.mergeAs === "topics") {
+    const byTopic = new Map(topicItems(prev)!.map((t) => [t.topic_id, t]))
+    for (const t of topicItems(op)!)
+      byTopic.set(t.topic_id, { ...byTopic.get(t.topic_id), ...t })
+    if (byTopic.size > MAX_BATCH) return false
+    prev.body = { topics: [...byTopic.values()] }
   } else {
     prev.method = op.method
     prev.path = op.path
@@ -204,6 +277,10 @@ export function pendingFields(recordId: string): Set<string> {
         fields.add("order")
       } else if (sub.startsWith("/tags/")) fields.add("tagIds")
     }
+    for (const { topic_id, ...sent } of topicItems(o) ?? [])
+      if (topic_id === recordId)
+        for (const key of Object.keys(sent))
+          fields.add(SERVER_TO_LOCAL[key] ?? key)
     if (o.path.endsWith("/canvas/positions")) {
       const positions = (o.body as { positions?: { topic_id: string }[] })
         ?.positions
@@ -225,7 +302,7 @@ export function dropNoteOps(noteId: string) {
 export const isPending = (opId: string) =>
   ops.some((o) => o.id === opId && waiting(o))
 
-const isViewport = (o: Op) => o.key?.startsWith("viewport:") ?? false
+export const isViewport = (o: Op) => o.key?.startsWith("viewport:") ?? false
 
 /**
  * Unsent changes: all of them, or a workspace's content changes (its saved
@@ -358,6 +435,10 @@ async function pump() {
         const result = await request<unknown>(resolved.path, {
           method: op.method,
           json: resolved.body,
+          onHeaders: (headers) => {
+            const event = Number(headers.get("X-Live-Event-Id"))
+            if (op.workspaceId && event) savedEvents.set(op.workspaceId, event)
+          },
         })
         onSuccess(op, result)
         // The camera is per tab: saving it changes nothing others show.
@@ -389,7 +470,44 @@ async function pump() {
 function onSuccess(op: Op, result: unknown) {
   const id = (result as { id?: unknown } | undefined)?.id
   if (op.creates && typeof id === "string") mapId(op.creates, id)
+  for (const fn of saveWatchers) fn(op)
   for (const fn of resultListeners) fn(op, result)
+}
+
+/** The items of a topics or positions batch, by topic. */
+function batchItems(o: Op) {
+  const field =
+    o.mergeAs === "topics"
+      ? "topics"
+      : o.mergeAs === "positions"
+        ? "positions"
+        : null
+  if (!field) return null
+  const list = (o.body as Record<string, { topic_id: string }[]>)[field]
+  return { field, list }
+}
+
+/**
+ * When a batch was refused only for naming topics that aren't in the
+ * workspace (any more), drops those items and returns how many are left;
+ * null when it was refused for something else.
+ */
+function withoutGone(
+  op: Op,
+  fieldErrors: Record<string, string>
+): number | null {
+  const items = batchItems(op)
+  const fields = Object.keys(fieldErrors)
+  if (!items || !fields.length) return null
+  const gone = new Set<number>()
+  for (const f of fields) {
+    const m = /^(\w+)\.(\d+)\.topic_id$/.exec(f)
+    if (m?.[1] !== items.field) return null
+    gone.add(Number(m[2]))
+  }
+  const rest = items.list.filter((_, i) => !gone.has(i))
+  op.body = { [items.field]: rest }
+  return rest.length
 }
 
 /** True if the op is finished with (dropped); false to retry it later. */
@@ -420,18 +538,32 @@ function handleFailure(op: Op, error: unknown): boolean {
   }
   if (code === 404 && op.method === "DELETE") return true // already gone
 
+  // A batch naming topics that are gone (someone deleted them meanwhile):
+  // send the rest again, without those.
+  const left = code === 422 ? withoutGone(op, apiError.fieldErrors) : null
+  if (left !== null) {
+    if (!left) return true // all gone: nothing to save
+    op.attempts--
+    return false
+  }
+
   // 4xx: the server refused the change. Drop it and whatever depended on
-  // its create; listeners reload the workspace so the screen shows what
-  // was really saved.
-  if (op.creates) {
-    const local = op.creates
-    ops = ops.filter(
-      (o) =>
-        o === op ||
-        !(
-          o.path.includes(local) || JSON.stringify(o.body ?? "").includes(local)
-        )
-    )
+  // its create (or copy); listeners reload the workspace so the screen shows
+  // what was really saved.
+  const locals = op.creates ? [op.creates] : Object.values(op.copyMap ?? {})
+  for (const local of locals) {
+    const mentions = (o: Op) =>
+      o.path.includes(local) || JSON.stringify(o.body ?? "").includes(local)
+    ops = ops.filter((o) => {
+      if (o === op || !mentions(o)) return true
+      // A batch keeps the other topics' changes (nothing else is in flight:
+      // this op just was).
+      if (o.path.includes(local)) return false
+      const items = batchItems(o)
+      if (!items) return false
+      o.body = { [items.field]: items.list.filter((t) => t.topic_id !== local) }
+      return items.list.length > 1
+    })
   }
   let told = false
   for (const fn of rejectListeners) if (fn(op, apiError)) told = true
@@ -534,6 +666,7 @@ export async function startQueue(userId: string) {
 export function stopQueue({ discard }: { discard: boolean }) {
   if (discard && storageKey) localStorage.removeItem(storageKey)
   ops = []
+  savedEvents.clear()
   storageKey = null
   inFlight = null
   retryAt = 0

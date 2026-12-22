@@ -111,6 +111,8 @@ export function buildGraph({
         id: t.id,
         type: "topic",
         position: t.position,
+        // Locked: never dragged, alone or in a selection (unset = the canvas default).
+        draggable: t.locked ? false : undefined,
         data: {
           topic: t,
           tags: t.tagIds.map((id) => tags[id]).filter(Boolean),

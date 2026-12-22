@@ -4,6 +4,7 @@
  */
 export const SERVER_TO_LOCAL: Record<string, string> = {
   is_collapsed: "collapsed",
+  is_locked: "locked",
   is_starred: "starred",
   is_archived: "archived",
   relationship_type: "type",

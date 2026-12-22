@@ -22,6 +22,21 @@ export type Timestamp = number
 export type ColorToken =
   "slate" | "blue" | "violet" | "emerald" | "amber" | "rose" | "cyan"
 
+/** Tags have more colors than topics: the topic colors plus these. */
+export type TagColor =
+  | ColorToken
+  | "red"
+  | "orange"
+  | "yellow"
+  | "lime"
+  | "teal"
+  | "sky"
+  | "indigo"
+  | "purple"
+  | "pink"
+  | "brown"
+  | "stone"
+
 /** A member's role in a workspace. */
 export type Role = "owner" | "editor" | "viewer"
 
@@ -85,6 +100,8 @@ export interface Topic {
   /** Side of its parent it grows on; null means right (see domain/direction). */
   direction: Direction | null
   collapsed: boolean
+  /** Locked against accidental moves: nothing moves it (see keepLockedInPlace). */
+  locked: boolean
   /** Kept in step locally; exact once the topic's notes are loaded. */
   noteCount: number
   attachmentCount: number
@@ -140,7 +157,7 @@ export interface Tag {
   id: ID
   workspaceId: ID
   name: string
-  color: ColorToken
+  color: TagColor
 }
 
 export type AttachmentKind = "link" | "image" | "file" | "code"

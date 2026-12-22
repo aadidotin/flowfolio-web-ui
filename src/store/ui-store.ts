@@ -16,6 +16,8 @@ export interface ConfirmRequest {
   description?: string
   confirmLabel?: string
   destructive?: boolean
+  /** Focused when the dialog closes (e.g. the open menu it came from). */
+  returnFocus?: HTMLElement | null
   onConfirm: () => void
 }
 

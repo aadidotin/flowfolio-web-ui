@@ -13,14 +13,16 @@ import {
   PasswordInput,
   useCooldown,
 } from "@/features/auth/auth-layout"
+import {
+  newPasswordErrors,
+  PASSWORD_MAX,
+  PASSWORD_MIN,
+} from "@/features/auth/password"
 import { savePendingSignupFrom } from "@/features/auth/pending-signup"
 import { ApiError, formatWait } from "@/lib/api/errors"
 
 type FieldName = "fullName" | "email" | "password" | "confirm"
 type Errors = Partial<Record<FieldName, string>>
-
-const PASSWORD_MIN = 8
-const PASSWORD_MAX = 128
 
 export function RegisterPage() {
   const navigate = useNavigate()
@@ -74,13 +76,7 @@ export function RegisterPage() {
     else if (name.length > 100) found.fullName = "Use 100 characters or fewer."
     if (!EMAIL_PATTERN.test(email.trim()))
       found.email = "Enter a valid email address."
-    if (password.length < PASSWORD_MIN)
-      found.password = `Use at least ${PASSWORD_MIN} characters.`
-    else if (password.length > PASSWORD_MAX)
-      found.password = `Use ${PASSWORD_MAX} characters or fewer.`
-    if (!found.password && confirm !== password)
-      found.confirm = "Passwords don't match."
-    return found
+    return { ...found, ...newPasswordErrors(password, confirm) }
   }
 
   async function onSubmit(e: FormEvent) {

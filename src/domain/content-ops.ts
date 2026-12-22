@@ -10,11 +10,12 @@ import { emptyData } from "./factory"
 import type {
   Attachment,
   AttachmentKind,
-  ColorToken,
   ID,
   KnowledgeData,
   Note,
   Tag,
+  TagColor,
+  Topic,
 } from "./types"
 
 /** An empty TipTap document. */
@@ -251,15 +252,12 @@ export function guessAttachment(raw: string): AttachmentInput {
 
 // ---- Tags ------------------------------------------------------------------
 
-const TAG_COLORS: ColorToken[] = [
-  "blue",
-  "violet",
-  "emerald",
-  "amber",
-  "rose",
-  "cyan",
-  "slate",
-]
+/** New tags take these in turn (the server's TAG_COLORS has the same order). */
+const TAG_ROTATION: TagColor[] = [
+  ...["blue", "violet", "emerald", "amber", "rose", "cyan"],
+  ...["orange", "indigo", "lime", "pink", "teal", "red"],
+  ...["purple", "yellow", "sky", "brown", "slate", "stone"],
+] as TagColor[]
 
 export function tagsOf(
   data: Pick<KnowledgeData, "tags">,
@@ -279,7 +277,7 @@ export function ensureTag(
   data: KnowledgeData,
   workspaceId: ID,
   name: string,
-  color?: ColorToken
+  color?: TagColor
 ): { id: ID; data: KnowledgeData; created: Tag | null } {
   const clean = cleanTagName(name)
   const existing = tagsOf(data, workspaceId).find(
@@ -291,7 +289,7 @@ export function ensureTag(
     id: newLocalId(),
     workspaceId,
     name: clean,
-    color: color ?? TAG_COLORS[count % TAG_COLORS.length],
+    color: color ?? TAG_ROTATION[count % TAG_ROTATION.length],
   }
   return {
     id: tag.id,
@@ -320,3 +318,29 @@ export function setTopicTag(
     now
   )
 }
+
+export function setTagColor(
+  data: KnowledgeData,
+  tagId: ID,
+  color: TagColor
+): KnowledgeData {
+  const tag = data.tags[tagId]
+  if (!tag || tag.color === color) return data
+  return { ...data, tags: { ...data.tags, [tagId]: { ...tag, color } } }
+}
+
+/** Deletes a tag and takes it off every topic (not an edit of those topics). */
+export function deleteTag(data: KnowledgeData, tagId: ID): KnowledgeData {
+  if (!data.tags[tagId]) return data
+  const tags = { ...data.tags }
+  delete tags[tagId]
+  const topics = { ...data.topics }
+  for (const t of topicsWithTag(data, tagId))
+    topics[t.id] = { ...t, tagIds: t.tagIds.filter((id) => id !== tagId) }
+  return { ...data, tags, topics }
+}
+
+export const topicsWithTag = (
+  data: Pick<KnowledgeData, "topics">,
+  tagId: ID
+): Topic[] => Object.values(data.topics).filter((t) => t.tagIds.includes(tagId))

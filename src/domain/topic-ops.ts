@@ -261,6 +261,7 @@ export function addTopic(
     position,
     direction: parent ? stored(direction) : null,
     collapsed: false,
+    locked: false,
     noteCount: 0,
     attachmentCount: 0,
     createdAt: now,
@@ -307,6 +308,52 @@ export function updateTopics(
     workspaces = touch({ ...data, workspaces }, t.workspaceId, now)
   }
   return { ...data, topics, workspaces }
+}
+
+/** Locks or unlocks topics (layout, like position: not an edit of the content). */
+export function setLocked(
+  data: KnowledgeData,
+  ids: ID[],
+  locked: boolean,
+  now = Date.now()
+): KnowledgeData {
+  const topics = { ...data.topics }
+  let workspaces = data.workspaces
+  for (const id of ids) {
+    const t = topics[id]
+    if (!t || t.locked === locked) continue
+    topics[id] = { ...t, locked }
+    workspaces = touch({ ...data, workspaces }, t.workspaceId, now)
+  }
+  return workspaces === data.workspaces ? data : { ...data, topics, workspaces }
+}
+
+/**
+ * Locked cards stay where they are: in `next`, every topic locked before and
+ * after the change keeps its position and side from `prev`, whatever moved
+ * it (a dragged selection, Tidy layout, a parent moved with its subtree).
+ * Returns null when the change would give a locked card a new parent.
+ */
+export function keepLockedInPlace(
+  prev: KnowledgeData,
+  next: KnowledgeData
+): KnowledgeData | null {
+  if (prev.topics === next.topics) return next
+  let topics: Record<ID, Topic> | null = null
+  for (const b of Object.values(next.topics)) {
+    const a = prev.topics[b.id]
+    if (!a || a === b || !a.locked || !b.locked) continue
+    if (a.parentId !== b.parentId) return null
+    if (
+      a.position.x !== b.position.x ||
+      a.position.y !== b.position.y ||
+      a.direction !== b.direction
+    ) {
+      topics ??= { ...next.topics }
+      topics[b.id] = { ...b, position: a.position, direction: a.direction }
+    }
+  }
+  return topics ? { ...next, topics } : next
 }
 
 /** Records removed by a delete, so the deletion can be undone. */
@@ -472,6 +519,7 @@ export function pasteTopics(
       order: isRoot ? order + clip.rootIds.indexOf(oldId) : t.order,
       tagIds: t.tagIds.map(tagFor).filter((x): x is ID => x !== null),
       position: { x: t.position.x + dx, y: t.position.y + dy },
+      locked: false, // copies are placed anew, like on the server
       createdAt: now,
       updatedAt: now,
     }
@@ -806,16 +854,33 @@ export function tidyLayout(
   const raw = layoutTree(list, undefined, sides)
   const dx = firstRoot ? firstRoot.position.x - raw[firstRoot.id].x : 0
   const dy = firstRoot ? firstRoot.position.y - raw[firstRoot.id].y : 0
+  // A locked card stays put; what grows from it is laid out around where it
+  // really is (shifted by the locked card's offset from its tidy place).
+  const offsets = new Map<ID, Point>()
+  const offsetOf = (t: Topic): Point => {
+    let o = offsets.get(t.id)
+    if (o) return o
+    const p = raw[t.id]
+    const parent = t.parentId ? data.topics[t.parentId] : undefined
+    if (t.locked && p)
+      o = { x: t.position.x - p.x - dx, y: t.position.y - p.y - dy }
+    else if (parent && parent.workspaceId === workspaceId) o = offsetOf(parent)
+    else o = { x: 0, y: 0 }
+    offsets.set(t.id, o)
+    return o
+  }
   const topics = { ...data.topics }
   for (const t of list) {
     const p = raw[t.id]
     const side = sides[t.id]
-    if (p)
+    if (p && !t.locked) {
+      const o = offsetOf(t)
       topics[t.id] = {
         ...t,
-        position: { x: p.x + dx, y: p.y + dy },
+        position: { x: p.x + dx + o.x, y: p.y + dy + o.y },
         ...(side && side !== sideOf(t) ? { direction: stored(side) } : {}),
       }
+    }
   }
   return { ...data, topics, workspaces: touch(data, workspaceId, now) }
 }

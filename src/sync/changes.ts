@@ -1,7 +1,8 @@
 /**
  * Turns a change to the store into API calls, for records that exist both
- * before and after it: edited fields become PATCHes, moved cards one
- * positions batch per workspace, tag changes link/unlink calls.
+ * before and after it: edited fields become PATCHes (topics: one batch per
+ * workspace), moved cards one positions batch per workspace, tag changes
+ * link/unlink calls.
  *
  * Creates, deletes, moves in the hierarchy and copies are not visible as
  * field changes; the store sends those explicitly (store/knowledge-store.ts).
@@ -10,7 +11,7 @@
  */
 import type { KnowledgeData, Topic } from "@/domain/types"
 import { compact } from "@/data/mappers"
-import { enqueue, type Op } from "./queue"
+import { MAX_BATCH, enqueue, type Op } from "./queue"
 
 /** Note text waits for a pause in typing, but never longer than this. */
 const NOTE_TYPING_DELAY_MS = 1500
@@ -170,6 +171,10 @@ export function syncChanges(prev: KnowledgeData, next: KnowledgeData) {
 
 function syncTopics(prev: KnowledgeData, next: KnowledgeData) {
   const moved = new Map<string, Topic[]>()
+  const edited = new Map<string, Record<string, unknown>[]>()
+  // Folding apart: it's mine (a viewer may fold), so a refused edit mustn't
+  // take my folds with it.
+  const folded = new Map<string, Record<string, unknown>[]>()
   for (const [a, b] of pairs(prev.topics, next.topics)) {
     const keys = changedKeys(a, b, [
       "title",
@@ -178,20 +183,26 @@ function syncTopics(prev: KnowledgeData, next: KnowledgeData) {
       "color",
       "collapsed",
       "direction",
+      "locked",
     ])
-    patch(
-      `/v1/topics/${b.id}`,
-      b.workspaceId,
-      compact({
-        title: keys.includes("title") ? b.title : undefined,
-        description: keys.includes("description") ? b.description : undefined,
-        icon: keys.includes("icon") ? b.icon : undefined,
-        color: keys.includes("color") ? b.color : undefined,
-        is_collapsed: keys.includes("collapsed") ? b.collapsed : undefined,
-        direction: keys.includes("direction") ? b.direction : undefined,
-      }),
-      "Edit topic"
-    )
+    if (keys.includes("collapsed"))
+      folded.set(b.workspaceId, [
+        ...(folded.get(b.workspaceId) ?? []),
+        { topic_id: b.id, is_collapsed: b.collapsed },
+      ])
+    const fields = compact({
+      title: keys.includes("title") ? b.title : undefined,
+      description: keys.includes("description") ? b.description : undefined,
+      icon: keys.includes("icon") ? b.icon : undefined,
+      color: keys.includes("color") ? b.color : undefined,
+      direction: keys.includes("direction") ? b.direction : undefined,
+      is_locked: keys.includes("locked") ? b.locked : undefined,
+    })
+    if (Object.keys(fields).length)
+      edited.set(b.workspaceId, [
+        ...(edited.get(b.workspaceId) ?? []),
+        { topic_id: b.id, ...fields },
+      ])
 
     if (a.position.x !== b.position.x || a.position.y !== b.position.y)
       moved.set(b.workspaceId, [...(moved.get(b.workspaceId) ?? []), b])
@@ -199,27 +210,59 @@ function syncTopics(prev: KnowledgeData, next: KnowledgeData) {
     if (a.tagIds !== b.tagIds) {
       const before = new Set(a.tagIds)
       const after = new Set(b.tagIds)
-      for (const tagId of after) if (!before.has(tagId)) linkTag(b, tagId, true)
+      // A deleted tag has no links to change: the server removed them with it.
+      for (const tagId of after)
+        if (!before.has(tagId) && next.tags[tagId]) linkTag(b, tagId, true)
       for (const tagId of before)
-        if (!after.has(tagId)) linkTag(b, tagId, false)
+        if (!after.has(tagId) && next.tags[tagId]) linkTag(b, tagId, false)
     }
   }
 
-  for (const [workspaceId, topics] of moved) {
+  // One request for the whole change, whatever the number of topics (the
+  // queue merges it with waiting edits, and new topics' into their create).
+  for (const [workspaceId, topics] of edited)
+    sendTopicBatch(workspaceId, "topics", topics, "Edit")
+  for (const [workspaceId, topics] of folded)
+    sendTopicBatch(workspaceId, "folds", topics, "Fold")
+
+  for (const [workspaceId, topics] of moved)
+    for (let i = 0; i < topics.length; i += MAX_BATCH)
+      enqueue({
+        method: "PATCH",
+        path: `/v1/workspaces/${workspaceId}/canvas/positions`,
+        body: {
+          positions: topics.slice(i, i + MAX_BATCH).map((t) => ({
+            topic_id: t.id,
+            position_x: t.position.x,
+            position_y: t.position.y,
+          })),
+        },
+        key: `positions:${workspaceId}`,
+        mergeAs: "positions",
+        workspaceId,
+        label: "Move topics",
+      })
+}
+
+/** A batch of topic field changes, in chunks the server takes. */
+function sendTopicBatch(
+  workspaceId: string,
+  kind: "topics" | "folds",
+  topics: Record<string, unknown>[],
+  verb: string
+) {
+  for (let i = 0; i < topics.length; i += MAX_BATCH) {
+    const chunk = topics.slice(i, i + MAX_BATCH)
     enqueue({
       method: "PATCH",
-      path: `/v1/workspaces/${workspaceId}/canvas/positions`,
-      body: {
-        positions: topics.map((t) => ({
-          topic_id: t.id,
-          position_x: t.position.x,
-          position_y: t.position.y,
-        })),
-      },
-      key: `positions:${workspaceId}`,
-      mergeAs: "positions",
+      path: `/v1/workspaces/${workspaceId}/topics`,
+      body: { topics: chunk },
+      key: `${kind}:${workspaceId}`,
+      mergeAs: "topics",
       workspaceId,
-      label: "Move topics",
+      // Edits keep coming (key repeat, a held button): send within 2 s.
+      maxWaitMs: 2000,
+      label: `${verb} ${chunk.length === 1 ? "topic" : "topics"}`,
     })
   }
 }

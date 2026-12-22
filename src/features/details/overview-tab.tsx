@@ -1,12 +1,15 @@
 import {
+  CheckIcon,
   ChevronRightIcon,
   GripVerticalIcon,
+  PaletteIcon,
   PencilIcon,
   PlusIcon,
   TagIcon,
+  Trash2Icon,
   XIcon,
 } from "lucide-react"
-import { useMemo, useState, type DragEvent } from "react"
+import { useMemo, useRef, useState, type DragEvent } from "react"
 import { cn } from "cn"
 
 import {
@@ -14,15 +17,16 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { chipStyle, colorValue } from "@/domain/colors"
-import { tagsOf } from "@/domain/content-ops"
-import type { Tag, Topic } from "@/domain/types"
+import { TAG_COLORS, TAG_PALETTE, chipStyle, colorValue } from "@/domain/colors"
+import { tagsOf, topicsWithTag } from "@/domain/content-ops"
+import type { Tag, TagColor, Topic } from "@/domain/types"
 import { ColorSwatches } from "@/features/canvas/topic-node-parts"
 import { useCanEdit } from "@/features/workspace/use-can-edit"
 import { useFieldDraft } from "./use-field-draft"
 import type { TopicCommands } from "@/features/canvas/use-topic-commands"
 import { formatDate, timeAgo, useNow } from "@/lib/time"
 import { useKnowledgeStore } from "@/store/knowledge-store"
+import { useUIStore } from "@/store/ui-store"
 import { useTopicChildren } from "./use-topic-content"
 import { usePersonName } from "@/features/members/person-name"
 
@@ -150,26 +154,43 @@ export function TagChip({
   )
 }
 
+/** Deletes the tag from the whole workspace, after asking. */
+function confirmDeleteTag(tag: Tag, returnFocus: HTMLElement | null) {
+  const store = useKnowledgeStore.getState()
+  const n = topicsWithTag(store, tag.id).length
+  const effect = n
+    ? `It will be removed from ${n} topic${n === 1 ? "" : "s"}.`
+    : "No topics use it."
+  useUIStore.getState().requestConfirm({
+    title: `Delete “${tag.name}”?`,
+    description: `${effect} This can't be undone.`,
+    confirmLabel: "Delete",
+    destructive: true,
+    returnFocus,
+    onConfirm: () => store.deleteTag(tag.id),
+  })
+}
+
 function TagsField({ topic }: { topic: Topic }) {
   const allTags = useKnowledgeStore((s) => s.tags)
   const setTopicTag = useKnowledgeStore((s) => s.setTopicTag)
   const addTagToTopic = useKnowledgeStore((s) => s.addTagToTopic)
+  const setTagColor = useKnowledgeStore((s) => s.setTagColor)
   const editable = useCanEdit(topic.workspaceId)
   const [open, setOpen] = useState(false)
+  /** The tag whose colors are shown under its row. */
+  const [recoloring, setRecoloring] = useState<string | null>(null)
   const [query, setQuery] = useState("")
   const tags = topic.tagIds.map((id) => allTags[id]).filter(Boolean)
-  const available = useMemo(
-    () =>
-      tagsOf({ tags: allTags }, topic.workspaceId).filter(
-        (t) => !topic.tagIds.includes(t.id)
-      ),
-    [allTags, topic.workspaceId, topic.tagIds]
+  const inputRef = useRef<HTMLInputElement>(null)
+  const workspaceTags = useMemo(
+    () => tagsOf({ tags: allTags }, topic.workspaceId),
+    [allTags, topic.workspaceId]
   )
   const q = query.trim().toLowerCase()
-  const matches = available.filter((t) => t.name.toLowerCase().includes(q))
-  const exact = tagsOf({ tags: allTags }, topic.workspaceId).some(
-    (t) => t.name.toLowerCase() === q
-  )
+  const matches = workspaceTags.filter((t) => t.name.toLowerCase().includes(q))
+  const firstToAdd = matches.find((t) => !topic.tagIds.includes(t.id))
+  const exact = workspaceTags.some((t) => t.name.toLowerCase() === q)
 
   const add = (name: string) => {
     addTagToTopic(topic.id, name)
@@ -192,7 +213,14 @@ function TagsField({ topic }: { topic: Topic }) {
           <span className="text-sm text-muted-foreground">No tags.</span>
         )}
         {editable && (
-          <Popover open={open} onOpenChange={(o) => (setOpen(o), setQuery(""))}>
+          <Popover
+            open={open}
+            onOpenChange={(o) => (
+              setOpen(o),
+              setQuery(""),
+              setRecoloring(null)
+            )}
+          >
             <PopoverTrigger asChild>
               <button
                 type="button"
@@ -205,8 +233,13 @@ function TagsField({ topic }: { topic: Topic }) {
               align="start"
               className="w-56 p-1.5"
               data-shortcuts-off
+              // Stays open behind the delete confirmation.
+              onInteractOutside={(e) => {
+                if (useUIStore.getState().confirm) e.preventDefault()
+              }}
             >
               <input
+                ref={inputRef}
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -214,8 +247,8 @@ function TagsField({ topic }: { topic: Topic }) {
                   if (e.key === "Enter" && q) {
                     e.preventDefault()
                     // Exact name → that tag (created if new); otherwise the top match.
-                    if (exact || !matches[0]) add(query)
-                    else add(matches[0].name)
+                    if (exact || !firstToAdd) add(query)
+                    else add(firstToAdd.name)
                   }
                 }}
                 placeholder="Find or create a tag"
@@ -228,22 +261,66 @@ function TagsField({ topic }: { topic: Topic }) {
                 aria-label="Tags"
                 className="flex max-h-52 flex-col overflow-y-auto"
               >
-                {matches.map((t) => (
-                  <button
-                    key={t.id}
-                    role="option"
-                    aria-selected={false}
-                    type="button"
-                    onClick={() => add(t.name)}
-                    className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted"
-                  >
-                    <span
-                      className="size-2 rounded-full"
-                      style={{ background: colorValue(t.color) }}
-                    />
-                    {t.name}
-                  </button>
-                ))}
+                {matches.map((t) => {
+                  const on = topic.tagIds.includes(t.id)
+                  const colorsOpen = recoloring === t.id
+                  return (
+                    <div key={t.id}>
+                      <div className="flex items-center rounded-md hover:bg-muted">
+                        <button
+                          role="option"
+                          aria-selected={on}
+                          type="button"
+                          onClick={() =>
+                            on
+                              ? setTopicTag(topic.id, t.id, false)
+                              : add(t.name)
+                          }
+                          className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-sm"
+                        >
+                          <span
+                            className="size-2 shrink-0 rounded-full"
+                            style={{ background: colorValue(t.color) }}
+                          />
+                          <span className="truncate">{t.name}</span>
+                          {on && (
+                            <CheckIcon className="ml-auto size-3.5 shrink-0 text-muted-foreground" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Color of tag ${t.name}`}
+                          aria-expanded={colorsOpen}
+                          title="Change color"
+                          onClick={() =>
+                            setRecoloring(colorsOpen ? null : t.id)
+                          }
+                          className={cn(
+                            "shrink-0 rounded p-1.5 text-muted-foreground opacity-60 hover:text-foreground hover:opacity-100 focus-visible:opacity-100",
+                            colorsOpen && "text-foreground opacity-100"
+                          )}
+                        >
+                          <PaletteIcon className="size-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Delete tag ${t.name}`}
+                          title="Delete tag"
+                          onClick={() => confirmDeleteTag(t, inputRef.current)}
+                          className="mr-0.5 shrink-0 rounded p-1.5 text-muted-foreground opacity-60 hover:text-destructive hover:opacity-100 focus-visible:opacity-100"
+                        >
+                          <Trash2Icon className="size-3.5" />
+                        </button>
+                      </div>
+                      {colorsOpen && (
+                        <TagColorGrid
+                          tag={t}
+                          onPick={(c) => setTagColor(t.id, c)}
+                        />
+                      )}
+                    </div>
+                  )
+                })}
                 {q && !exact && (
                   <button
                     type="button"
@@ -265,6 +342,46 @@ function TagsField({ topic }: { topic: Topic }) {
         )}
       </div>
     </Section>
+  )
+}
+
+/** The tag palette, 9 × 2 in hue order; the tag's color is checked. */
+function TagColorGrid({
+  tag,
+  onPick,
+}: {
+  tag: Tag
+  onPick: (color: TagColor) => void
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={`Colors for ${tag.name}`}
+      className="grid grid-cols-9 gap-1 px-2 pt-1 pb-2"
+    >
+      {TAG_COLORS.map((c) => {
+        const current = tag.color === c
+        return (
+          <button
+            type="button"
+            key={c}
+            aria-label={TAG_PALETTE[c].label}
+            title={TAG_PALETTE[c].label}
+            aria-pressed={current}
+            // Into the grid when it opens (and so into view in the list).
+            autoFocus={current}
+            onClick={() => onPick(c)}
+            className={cn(
+              "flex size-[18px] items-center justify-center rounded-full text-white",
+              current && "ring-2 ring-ring ring-offset-1 ring-offset-popover"
+            )}
+            style={{ background: TAG_PALETTE[c].value }}
+          >
+            {current && <CheckIcon className="size-3" strokeWidth={3} />}
+          </button>
+        )
+      })}
+    </div>
   )
 }
 

@@ -1,4 +1,4 @@
-import type { ColorToken } from "./types"
+import type { ColorToken, TagColor } from "./types"
 
 /**
  * Restrained accent palette. Values are OKLCH so they can be mixed with
@@ -17,12 +17,40 @@ export const COLORS: Record<ColorToken, { label: string; value: string }> = {
 
 export const COLOR_TOKENS = Object.keys(COLORS) as ColorToken[]
 
-export function colorValue(token: ColorToken | null | undefined): string {
-  return COLORS[token ?? "slate"].value
+/**
+ * Tag colors: the topic colors plus 11 more, at a similar lightness and
+ * chroma. In hue order, as the picker shows them (9 × 2).
+ */
+export const TAG_PALETTE: Record<TagColor, { label: string; value: string }> = {
+  red: { label: "Red", value: "oklch(0.6 0.19 28)" },
+  orange: { label: "Orange", value: "oklch(0.68 0.15 50)" },
+  amber: COLORS.amber,
+  yellow: { label: "Yellow", value: "oklch(0.78 0.14 95)" },
+  lime: { label: "Lime", value: "oklch(0.72 0.15 128)" },
+  emerald: COLORS.emerald,
+  teal: { label: "Teal", value: "oklch(0.64 0.1 185)" },
+  cyan: COLORS.cyan,
+  sky: { label: "Sky", value: "oklch(0.68 0.11 235)" },
+  blue: COLORS.blue,
+  indigo: { label: "Indigo", value: "oklch(0.56 0.15 275)" },
+  violet: COLORS.violet,
+  purple: { label: "Purple", value: "oklch(0.6 0.16 315)" },
+  pink: { label: "Pink", value: "oklch(0.67 0.15 350)" },
+  rose: COLORS.rose,
+  brown: { label: "Brown", value: "oklch(0.55 0.07 55)" },
+  stone: { label: "Stone", value: "oklch(0.6 0.015 70)" },
+  slate: COLORS.slate,
+}
+
+export const TAG_COLORS = Object.keys(TAG_PALETTE) as TagColor[]
+
+/** Any topic or tag color; an unknown name (a newer palette) shows as slate. */
+export function colorValue(token: TagColor | null | undefined): string {
+  return (TAG_PALETTE[token ?? "slate"] ?? COLORS.slate).value
 }
 
 /** A subtle tinted surface for the given color (works in both themes). */
-export function tint(token: ColorToken | null | undefined, percent = 14) {
+export function tint(token: TagColor | null | undefined, percent = 14) {
   return `color-mix(in oklab, ${colorValue(token)} ${percent}%, transparent)`
 }
 
@@ -30,13 +58,13 @@ export function tint(token: ColorToken | null | undefined, percent = 14) {
  * Text in the given color that stays readable on the theme's surfaces:
  * pulled toward the foreground (dark in light mode, light in dark mode).
  */
-export function ink(token: ColorToken | null | undefined, percent = 62) {
+export function ink(token: TagColor | null | undefined, percent = 62) {
   return `color-mix(in oklab, ${colorValue(token)} ${percent}%, var(--foreground))`
 }
 
 /** Style for a small colored label (tags, relationship types). */
 export function chipStyle(
-  token: ColorToken | null | undefined,
+  token: TagColor | null | undefined,
   { border = false }: { border?: boolean } = {}
 ) {
   return {

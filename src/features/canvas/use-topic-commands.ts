@@ -301,6 +301,19 @@ export function useTopicCommands(workspaceId: ID) {
         store().updateTopics([id], { title })
       },
 
+      /** Locks the cards, or unlocks them when all are locked already. */
+      toggleLock(ids: ID[]) {
+        const topics = data().topics
+        store().setLocked(
+          ids,
+          ids.some((id) => topics[id] && !topics[id].locked)
+        )
+      },
+
+      setLocked(ids: ID[], locked: boolean) {
+        store().setLocked(ids, locked)
+      },
+
       moveTo(id: ID, parentId: ID | null) {
         const before = data().topics[id]?.parentId
         store().reparentTopic(id, parentId)

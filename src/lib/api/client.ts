@@ -28,6 +28,8 @@ export interface RequestOptions {
   timeoutMs?: number
   /** "json" (default) or "blob" (file downloads). */
   responseType?: "json" | "blob"
+  /** Called with a successful response's headers. */
+  onHeaders?: (headers: Headers) => void
 }
 
 const DEFAULT_TIMEOUT_MS = 30_000
@@ -52,6 +54,7 @@ export async function request<T>(
     token = await refreshAccessToken() // throws (and signs out) if the session is over
     response = await send(path, options, token)
   }
+  if (response.ok) options.onHeaders?.(response.headers)
   return parse<T>(response, options.responseType ?? "json")
 }
 

@@ -17,7 +17,7 @@ import {
 import { API_BASE_URL } from "@/lib/api/config"
 import { ApiError } from "@/lib/api/errors"
 import { toServer } from "@/sync/ids"
-import { isSending, onSendSettled } from "@/sync/queue"
+import { isSending, lastSavedEvent, onSendSettled } from "@/sync/queue"
 import { getTabId } from "@/sync/tab-id"
 import { reconnectDelay } from "./backoff"
 
@@ -83,6 +83,9 @@ let reconnectTimer: ReturnType<typeof setTimeout> | undefined
 let authTimer: ReturnType<typeof setTimeout> | undefined
 let drainScheduled = false
 const buffer: LiveEvent[] = []
+/** Waiting for the event of my newest save (see `drain`), but not forever. */
+let echoTimer: ReturnType<typeof setTimeout> | undefined
+const ECHO_WAIT_MS = 10_000
 
 const setState = (state: LiveState) =>
   useLiveStatus.setState({ state, workspaceId: current?.workspaceId ?? null })
@@ -108,6 +111,7 @@ export function connectLive(workspaceId: ID, since: number | null) {
 export function disconnectLive() {
   window.clearTimeout(reconnectTimer)
   window.clearTimeout(authTimer)
+  stopEchoTimer()
   buffer.length = 0
   current = null
   const s = socket
@@ -194,10 +198,23 @@ function scheduleDrain() {
  * Applies buffered events in id order, once each. Waits while a change of
  * mine is being sent: its echo may name a record whose server id isn't
  * known here until the response arrives.
+ *
+ * Once it's saved, waits for its event too, then applies everything up to it
+ * in one go: the events before it still hold the values it replaced, and
+ * showing those would undo it on screen for a moment (slow connections).
  */
-function drain() {
-  if (isSending()) return
+function drain(waited = false) {
+  if (isSending() || !buffer.length) return
   buffer.sort((a, b) => a.id - b.id)
+  const mine = current ? lastSavedEvent(current.workspaceId) : 0
+  if (!waited && mine > (lastAppliedId ?? 0) && buffer.at(-1)!.id < mine) {
+    echoTimer ??= setTimeout(() => {
+      echoTimer = undefined
+      drain(true)
+    }, ECHO_WAIT_MS)
+    return
+  }
+  stopEchoTimer()
   while (buffer.length) {
     const event = buffer.shift()!
     if (lastAppliedId !== null && event.id <= lastAppliedId) continue
@@ -207,6 +224,11 @@ function drain() {
   }
 }
 onSendSettled(scheduleDrain)
+
+function stopEchoTimer() {
+  clearTimeout(echoTimer)
+  echoTimer = undefined
+}
 
 function closed(s: WebSocket, code: number) {
   if (socket !== s) return // replaced or closed on purpose

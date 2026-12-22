@@ -10,6 +10,8 @@ import {
   CornerDownRightIcon,
   FolderInputIcon,
   LayoutGridIcon,
+  LockIcon,
+  LockOpenIcon,
   Link2Icon,
   MaximizeIcon,
   PaletteIcon,
@@ -310,25 +312,36 @@ function TopicItems({
       </ContextMenuItem>
       <ContextMenuSeparator />
       <ContextMenuItem
+        onSelect={() => commands.setLocked([topicId], !topic.locked)}
+      >
+        {topic.locked ? <LockOpenIcon /> : <LockIcon />}
+        {topic.locked ? "Unlock" : "Lock"}
+        <ContextMenuShortcut>L</ContextMenuShortcut>
+      </ContextMenuItem>
+      <ContextMenuItem
+        disabled={topic.locked}
         onSelect={() => useCanvasStore.getState().setMovingTopic(topicId)}
       >
         <FolderInputIcon /> Move to…
         <ContextMenuShortcut>M</ContextMenuShortcut>
       </ContextMenuItem>
       {topic.parentId && (
-        <ContextMenuItem onSelect={() => commands.moveTo(topicId, null)}>
+        <ContextMenuItem
+          disabled={topic.locked}
+          onSelect={() => commands.moveTo(topicId, null)}
+        >
           <UnlinkIcon /> Detach from parent
         </ContextMenuItem>
       )}
       <ContextMenuItem
-        disabled={index <= 0}
+        disabled={topic.locked || index <= 0}
         onSelect={() => commands.shiftOrder(topicId, -1)}
       >
         <ArrowUpIcon /> Move up
         <ContextMenuShortcut>{MOD_KEY}↑</ContextMenuShortcut>
       </ContextMenuItem>
       <ContextMenuItem
-        disabled={index >= count - 1}
+        disabled={topic.locked || index >= count - 1}
         onSelect={() => commands.shiftOrder(topicId, 1)}
       >
         <ArrowDownIcon /> Move down
@@ -356,6 +369,10 @@ function MultiTopicItems({
   commands: TopicCommands
   editable: boolean
 }) {
+  // Some unlocked: offer to lock them all; all locked: to unlock them.
+  const lock = useKnowledgeStore((s) =>
+    ids.some((id) => s.topics[id] && !s.topics[id].locked)
+  )
   return (
     <>
       <div className="px-2 py-1.5 text-xs text-muted-foreground">
@@ -374,6 +391,11 @@ function MultiTopicItems({
       </ContextMenuItem>
       {editable && (
         <>
+          <ContextMenuItem onSelect={() => commands.setLocked(ids, lock)}>
+            {lock ? <LockIcon /> : <LockOpenIcon />}
+            {lock ? `Lock ${ids.length} topics` : `Unlock ${ids.length} topics`}
+            <ContextMenuShortcut>L</ContextMenuShortcut>
+          </ContextMenuItem>
           <ContextMenuSeparator />
           <ContextMenuItem
             variant="destructive"

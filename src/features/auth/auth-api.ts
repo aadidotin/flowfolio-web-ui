@@ -40,6 +40,22 @@ export const authApi = {
       auth: false,
     }),
 
+  /** Emails a link to set a new password. Never says if the account exists. */
+  forgotPassword: (email: string) =>
+    request<void>("/v1/auth/forgot-password", {
+      method: "POST",
+      json: { email: email.trim() },
+      auth: false,
+    }),
+
+  /** Uses the emailed link. Ends all the account's sessions; doesn't sign in. */
+  resetPassword: (token: string, password: string) =>
+    request<{ email: string }>("/v1/auth/reset-password", {
+      method: "POST",
+      json: { token, password },
+      auth: false,
+    }),
+
   updateMe: (patch: { fullName: string }) =>
     request<UserRead>("/v1/users/me", {
       method: "PATCH",

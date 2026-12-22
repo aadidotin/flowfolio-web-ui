@@ -85,6 +85,21 @@ export interface InvitePreview {
 export type ColorToken =
   "slate" | "blue" | "violet" | "emerald" | "amber" | "rose" | "cyan"
 
+/** Tags: the topic colors plus 11 more (see src/domain/colors.ts). */
+export type TagColor =
+  | ColorToken
+  | "red"
+  | "orange"
+  | "yellow"
+  | "lime"
+  | "teal"
+  | "sky"
+  | "indigo"
+  | "purple"
+  | "pink"
+  | "brown"
+  | "stone"
+
 export interface WorkspaceRead {
   id: string
   name: string
@@ -145,6 +160,8 @@ export interface TopicRead {
   /** Side of its parent: up, down, left, right; null means right. */
   direction: "up" | "down" | "left" | "right" | null
   is_collapsed: boolean
+  /** Locked against accidental moves; any editor can unlock it. */
+  is_locked: boolean
   tag_ids: string[]
   note_count: number
   attachment_count: number
@@ -194,7 +211,7 @@ export interface TagRead {
   id: string
   workspace_id: string
   name: string
-  color: ColorToken
+  color: TagColor
   created_at: string
   updated_at: string
 }

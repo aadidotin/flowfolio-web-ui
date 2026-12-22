@@ -120,7 +120,8 @@ The success and error bodies below are real responses.
 messages so a report can be matched to the server logs.
 
 A cross-origin page can read only the response headers the API's CORS configuration exposes:
-`X-Request-ID`, `Retry-After`, `Content-Disposition`, `Deprecation`, `Sunset` and `Link`.
+`X-Request-ID`, `X-Live-Event-Id`, `Retry-After`, `Content-Disposition`,
+`Deprecation`, `Sunset` and `Link`.
 Any other header reads as `null` in the browser, even though it shows in the network tab.
 
 Timestamps are ISO 8601 UTC strings (`"2026-12-10T06:26:21.787817Z"`); convert them with
@@ -228,7 +229,8 @@ and password changes are not available yet.
 
 ### Not available (yet)
 
-Password reset, password change, email verification, account deletion, and "sign out
+Password reset is built (see the backend's `docs/Frontend_Auth_Integration.md`).
+Password change, email verification, account deletion, and "sign out
 everywhere". Don't build UI for them.
 
 ---

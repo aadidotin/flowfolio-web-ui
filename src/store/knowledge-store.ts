@@ -14,6 +14,7 @@ import type {
   Point,
   Relationship,
   Tag,
+  TagColor,
   Topic,
   Workspace,
 } from "@/domain/types"
@@ -38,6 +39,8 @@ import { record } from "./history"
 import { canEdit, touchedWorkspaces, viewerMayCommit } from "./permissions"
 
 const VIEW_ONLY = "You can only view this workspace"
+const LOCKED = "This card is locked"
+const LOCKED_HINT = { description: "Unlock it to move it.", id: "card-locked" }
 
 export type WorkspacePatch = Partial<
   Pick<Workspace, "name" | "description" | "icon" | "color">
@@ -89,6 +92,8 @@ interface KnowledgeActions {
     opts?: { position?: Point; keepPosition?: boolean }
   ) => void
   shiftTopicOrder: (id: ID, delta: -1 | 1) => void
+  /** Locks or unlocks topics against accidental moves (undoable). */
+  setLocked: (ids: ID[], locked: boolean) => void
   tidyLayout: (workspaceId: ID) => void
   /** Moves a topic to `index` among the children of `parentId`. */
   reorderTopic: (id: ID, parentId: ID | null, index: number) => void
@@ -114,6 +119,9 @@ interface KnowledgeActions {
   /** Adds a tag (by name, created if new) to a topic. */
   addTagToTopic: (topicId: ID, name: string) => void
   setTopicTag: (topicId: ID, tagId: ID, on: boolean) => void
+  /** Deletes a tag from its workspace and every topic. Can't be undone. */
+  deleteTag: (tagId: ID) => void
+  setTagColor: (tagId: ID, color: TagColor) => void
 
   // ---- Data from the server (never sent back) ----
   setWorkspaces: (list: Workspace[]) => void
@@ -211,9 +219,18 @@ export const useKnowledgeStore = create<KnowledgeState>()((set, get) => {
     return false
   }
 
-  function commit(next: KnowledgeData, undo?: { label: string; moved?: ID[] }) {
+  function commit(
+    change: KnowledgeData,
+    undo?: { label: string; moved?: ID[] }
+  ) {
     const prev = data()
-    if (next === prev) return
+    if (change === prev) return
+    // Whatever moved them, locked cards stay where they are.
+    const next = ops.keepLockedInPlace(prev, change)
+    if (!next) {
+      toast(LOCKED, LOCKED_HINT)
+      return
+    }
     // A viewer only stars, archives, opens and folds; anything else is refused.
     for (const ws of touchedWorkspaces(prev, next)) {
       const role = (prev.workspaces[ws] ?? next.workspaces[ws])?.role ?? null
@@ -246,6 +263,13 @@ export const useKnowledgeStore = create<KnowledgeState>()((set, get) => {
       undo: () => replay(diff.before, diff.after, "undo"),
       redo: () => replay(diff.after, diff.before, "redo"),
     })
+  }
+
+  /** Reordering moves cards: refused for a locked one (true = refused). */
+  function refuseLocked(id: ID) {
+    if (!get().topics[id]?.locked) return false
+    toast(LOCKED, LOCKED_HINT)
+    return true
   }
 
   /** Sends a topic's parent and place among its siblings. */
@@ -609,15 +633,22 @@ export const useKnowledgeStore = create<KnowledgeState>()((set, get) => {
       }),
 
     shiftTopicOrder: (id, delta) =>
+      refuseLocked(id) ||
       commit(ops.shiftOrder(data(), id, delta), {
         label: "Reorder",
         moved: [id],
+      }),
+
+    setLocked: (ids, locked) =>
+      commit(ops.setLocked(data(), ids, locked), {
+        label: locked ? "Lock" : "Unlock",
       }),
 
     tidyLayout: (workspaceId) =>
       commit(ops.tidyLayout(data(), workspaceId), { label: "Tidy layout" }),
 
     reorderTopic: (id, parentId, index) =>
+      refuseLocked(id) ||
       commit(ops.reorderTopic(data(), id, parentId, index), {
         label: "Reorder",
         moved: [id],
@@ -776,6 +807,29 @@ export const useKnowledgeStore = create<KnowledgeState>()((set, get) => {
       commit(content.setTopicTag(data(), topicId, tagId, on), {
         label: on ? "Add tag" : "Remove tag",
       }),
+
+    setTagColor: (tagId, color) => {
+      const d = data()
+      const tag = d.tags[tagId]
+      if (!tag || !editable(tag.workspaceId)) return
+      commit(content.setTagColor(d, tagId, color), { label: "Tag color" })
+    },
+
+    deleteTag: (tagId) => {
+      const d = data()
+      const tag = d.tags[tagId]
+      if (!tag || !editable(tag.workspaceId)) return
+      commit(content.deleteTag(d, tagId))
+      enqueue({
+        method: "DELETE",
+        path: `/v1/tags/${tagId}`,
+        workspaceId: tag.workspaceId,
+        // At once: making a tag with the same name again must come after
+        // this, or the server would hand back the tag being deleted.
+        delayMs: 0,
+        label: "Delete tag",
+      })
+    },
 
     // ---- Server data --------------------------------------------------------
 

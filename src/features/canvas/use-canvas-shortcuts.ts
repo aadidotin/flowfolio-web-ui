@@ -99,6 +99,11 @@ export function useCanvasShortcuts(
       if (key === "n" || key === "N")
         return edit(() => commands.createIndependent())
 
+      if (key === "l" || key === "L") {
+        const ids = selected.length ? selected : active ? [active] : []
+        if (ids.length) return edit(() => commands.toggleLock(ids))
+      }
+
       if (!active) return
       switch (key) {
         case "Tab":
